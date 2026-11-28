@@ -6,6 +6,8 @@ Source repository: [MuditTandon20/SONIQ](https://github.com/MuditTandon20/SONIQ)
 
 Application code is MIT licensed; dependencies, evaluation audio and model weights retain their own licenses.
 
+The desktop interface uses pearl glass panels, blue accents, a dimensional microphone control, and a current-setup panel. Recording and processing animations follow the actual engine state; reduced-motion preferences disable animations. The redesigned UI does not change the speech engine or microphone activation controls.
+
 ## Desktop (Windows PowerShell)
 
 After the Python setup below, install the desktop dependencies and run:

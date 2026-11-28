@@ -211,7 +211,7 @@ export function App() {
   const active = view.phase === "recording";
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell phase-${view.phase}`}>
       <aside className="sidebar">
         <a
           className="brand"
@@ -265,7 +265,7 @@ export function App() {
           </span>
           <span className="local-badge">
             <span className="status-dot" />
-            LOCAL ENGINE
+            ON-DEVICE RECOGNITION
           </span>
         </header>
         <div className="content">
@@ -301,6 +301,7 @@ export function App() {
           ) : null}
           {page === "dictation" ? (
             <>
+              <div className="dictation-grid">
               <section
                 className={`record-card ${active ? "is-recording" : ""}`}
                 aria-label="Voice recording"
@@ -312,6 +313,11 @@ export function App() {
                   </span>
                 </div>
                 <div className="record-center">
+                  <div className="sound-ribbon" aria-hidden="true">
+                    {Array.from({ length: 25 }, (_, index) => (
+                      <i key={index} style={{ height: `${12 + (12 - Math.abs(12 - index)) * 4}px`, animationDelay: `${index * -0.09}s` }} />
+                    ))}
+                  </div>
                   <div className="record-orbit">
                     <button
                       className={`mic-button ${active ? "recording" : ""}`}
@@ -393,6 +399,19 @@ export function App() {
                   <span>hold to talk · release to finish</span>
                 </div>
               </section>
+              <aside className="session-panel" aria-label="Current dictation setup">
+                <div className="session-title"><span className="eyebrow">YOUR SETUP</span><span className="setup-symbol" aria-hidden="true">↗</span></div>
+                <h2>A little space.<br />A clearer mind.</h2>
+                <p>One thought at a time.<br />Always on your device.</p>
+                <dl className="setup-list">
+                  <div><dt>Speech model</dt><dd>{settings?.model ?? "Connecting…"}</dd></div>
+                  <div><dt>Language</dt><dd>{settings ? settings.language === "en" ? "English" : settings.language === "hi" ? "Hindi · experimental" : "Auto · experimental" : "—"}</dd></div>
+                  <div><dt>Writing mode</dt><dd>{settings?.mode ?? "—"}</dd></div>
+                  <div><dt>Auto insertion</dt><dd>{settings ? settings.auto_insert ? "On" : "Off · manual copy" : "—"}</dd></div>
+                </dl>
+                <button className="button secondary setup-button" disabled={!settings} onClick={() => setPage("settings")}>Adjust preferences <span aria-hidden="true">↗</span></button>
+                <div className="local-card"><span aria-hidden="true">◇</span><div><strong>Your voice stays yours.</strong><small>No audio uploads.<br />No transcript history.</small></div></div>
+              </aside>
               <section
                 className="transcript-card"
                 aria-label="Transcript preview"
@@ -405,12 +424,14 @@ export function App() {
                   <div className="transcript-tools">
                     <button
                       className={`tab-button ${!original ? "chosen" : ""}`}
+                      aria-pressed={!original}
                       onClick={() => setOriginal(false)}
                     >
                       Transcript
                     </button>
                     <button
                       className={`tab-button ${original ? "chosen" : ""}`}
+                      aria-pressed={original}
                       onClick={() => setOriginal(true)}
                     >
                       Original
@@ -453,10 +474,11 @@ export function App() {
                   {view.inference_seconds !== null ? (
                     <span>{view.inference_seconds.toFixed(2)}s inference</span>
                   ) : (
-                    <span>EN / हिन्दी / Hinglish</span>
+                    <span>Hindi / Hinglish · experimental</span>
                   )}
                 </div>
               </section>
+              </div>
               <div className="privacy-note">
                 <span aria-hidden="true">◇</span> No audio uploads. No account.
                 No transcript history.

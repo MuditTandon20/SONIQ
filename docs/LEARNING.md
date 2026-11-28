@@ -47,3 +47,9 @@ The actual insertion fixtures exposed a boundary that a successful `SendInput` c
 ## Automatic input selection does not mean automatic recording
 
 `capture.rs` separates device choice from opening a capture stream. Device names and the Windows default can be queried without recording. On an explicit start, a missing preferred microphone falls back to the current default, while the preference stays saved for reconnection. Mock selection tests cover this policy; a physical disconnect/reconnect recording still requires its own observed check.
+
+## CSS depth and state-driven motion
+
+The current SONIQ interface in `src/App.tsx` sets `phase-recording` or `phase-transcribing` on the shell from the real engine view. `src/style.css` uses those classes to animate a decorative ribbon during recording and a ring during processing. The ribbon is not a measured audio waveform. Loading or hovering never starts a capture; only the existing explicit recording command does that.
+
+Depth comes from layered gradients, inset highlights, drop shadows and CSS perspective on the microphone button and local-privacy card. These are browser rendering features rather than a 3D engine. The `prefers-reduced-motion` media query suppresses animations and transitions, including pseudo-elements. The new setup panel renders existing preferences; it adds no transcript storage or activity tracking.

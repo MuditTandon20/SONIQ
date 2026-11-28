@@ -1,5 +1,15 @@
 # Roadmap
 
+## SONIQ interface and LinkedIn materials - 2026-11-27
+
+The owner requested LinkedIn post/Projects/Featured content with media and an interface inspired by a supplied pearl-and-blue dashboard. The existing desktop now has glass cards, a dimensional microphone button, a setup panel, state-driven recording/processing animations and reduced-motion support. The Python CLI, capture and inference implementation are unchanged; no dependencies were added. LinkedIn drafts were prepared, then deleted at the owner's request. The connected LinkedIn tool supports people search only; nothing has been posted or added to the profile.
+
+TypeScript/Vite production build, 47 Python tests and venv pip check passed. Browser layout checks at 1440, 1100, 900, 760 and 390 pixels passed without horizontal overflow or page errors; browser microphone controls remained disabled without the native bridge, and reduced-motion suppression passed. The native release executable was rebuilt successfully without bundling a new installer. It reached ready/off with an empty transcript, loaded five Preferences selectors and the saved shortcut, navigated back to Dictation, and passed reduced-motion/no-horizontal-overflow checks with no observed page errors. Plain CSS formatting was followed by another frontend build; production asset names and SHA-256 hashes remained identical to the assets used by that native build.
+
+Actual native UI screenshots are `artifacts/linkedin/soniq-desktop.png` and `soniq-preferences.png` (terminology textarea masked). A 1600 × 1600 promotional cover, `soniq-linkedin-cover.png`, uses the real empty-transcript native screenshot in a decorative perspective frame and is labeled as an in-development UI preview. Media is ignored by Git. No microphone capture, model download, speech-quality experiment, installer verification or LinkedIn mutation was performed for this redesign. Historical hardware, model-quality and installer evidence below remains separate; this visual change does not close the remaining acceptance gates.
+
+The inspected idle/empty app closed normally and was reopened without the temporary remote-debugging port. Native UI Automation confirmed ready/off, registered Ctrl+Space, preserved shortcut/microphone preference and visible automatic-input help. The absent preferred input remained visibly marked for fallback; physical capture was not tested. Dictation was restored, and the app was left open with its microphone off. Temporary preview/inspection listeners were closed. Final Python tests and venv pip check passed again; `git diff --check` passed. No commit or push was made.
+
 ## SONIQ rename - 2026-11-26
 
 The active local workspace directory could not be renamed: Windows returned that another process was using it. The attempted directory rename made no filesystem change; no process was forcibly closed and no compatibility junction was created. GitHub and current project/component names were renamed independently. The local directory-path rename remains dependent on releasing that workspace lock.
