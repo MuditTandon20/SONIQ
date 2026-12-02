@@ -24,6 +24,8 @@ struct View {
     partial: String,
     seconds: f64,
     inference_seconds: Option<f64>,
+    /// Stop/release to transcript ready: WAV write, IPC, decoding and recognition.
+    latency_seconds: Option<f64>,
     model_load_seconds: Option<f64>,
     inserted: bool,
 }
@@ -38,9 +40,18 @@ impl Default for View {
             partial: String::new(),
             seconds: 0.,
             inference_seconds: None,
+            latency_seconds: None,
             model_load_seconds: None,
             inserted: false,
         }
+    }
+}
+
+impl View {
+    /// Per-dictation numbers; the model load time belongs to the worker and stays.
+    fn clear_measurements(&mut self) {
+        self.inference_seconds = None;
+        self.latency_seconds = None;
     }
 }
 
@@ -51,9 +62,10 @@ struct Runtime {
     recording: Option<mpsc::Sender<bool>>,
     session: u64,
     target: Option<native::Target>,
-    session_dir: Option<tempfile::TempDir>,
+    session_dir: Option<Arc<tempfile::TempDir>>,
     preview_pending: bool,
     worker_generation: u64,
+    stopped_at: Option<Instant>,
 }
 
 type Shared = Arc<Mutex<Runtime>>;
@@ -124,6 +136,10 @@ fn receive(app: &tauri::AppHandle, value: Value, generation: u64) {
             state.view.text = value["text"].as_str().unwrap_or("").into();
             state.view.raw_text = value["raw_text"].as_str().unwrap_or("").into();
             state.view.inference_seconds = value["inference_seconds"].as_f64();
+            state.view.latency_seconds = state
+                .stopped_at
+                .take()
+                .map(|stopped| stopped.elapsed().as_secs_f64());
             state.view.phase = "ready".into();
             state.view.partial.clear();
             state.session_dir = None;
@@ -199,7 +215,7 @@ fn launch_worker(app: &tauri::AppHandle, download: bool) -> Result<(), String> {
     }
     .into();
     emit(app, &state);
-    let mut process = worker::Worker::start(app.clone(), state.worker_generation)?;
+    let mut process = worker::Worker::start(app.clone(), state.worker_generation, download)?;
     process.send(
         json!({"command":"load", "id": state.session, "model":state.settings.model,
         "compute_type":state.settings.compute_type,"download":download}),
@@ -209,7 +225,8 @@ fn launch_worker(app: &tauri::AppHandle, download: bool) -> Result<(), String> {
 }
 
 fn start_recording(app: &tauri::AppHandle, external: bool) -> Result<(), String> {
-    let target = if external {
+    let wants_insertion = app.state::<Shared>().lock().unwrap().settings.auto_insert;
+    let target = if external && wants_insertion {
         native::focused_target().ok()
     } else {
         None
@@ -221,6 +238,7 @@ fn start_recording(app: &tauri::AppHandle, external: bool) -> Result<(), String>
     }
     state.target = target;
     state.session += 1;
+    state.view.clear_measurements();
     let session = state.session;
     let capture_root = app
         .path()
@@ -232,8 +250,8 @@ fn start_recording(app: &tauri::AppHandle, external: bool) -> Result<(), String>
         .prefix("session-")
         .tempdir_in(capture_root)
         .map_err(|e| e.to_string())?;
-    let path = directory.path().join("capture.wav");
-    state.session_dir = Some(directory);
+    let directory = Arc::new(directory);
+    state.session_dir = Some(directory.clone());
     state.preview_pending = false;
     state.view = View {
         phase: "recording".into(),
@@ -248,6 +266,8 @@ fn start_recording(app: &tauri::AppHandle, external: bool) -> Result<(), String>
     emit(app, &state);
     let app = app.clone();
     std::thread::spawn(move || {
+        // A cancellation during a WAV write must close that file before deleting its directory.
+        let path = directory.path().join("capture.wav");
         let result = (|| -> Result<(), String> {
             let (stream, audio, input_name) = capture::start(&microphone)?;
             {
@@ -281,7 +301,8 @@ fn start_recording(app: &tauri::AppHandle, external: bool) -> Result<(), String>
                 if let Some(error) = &audio.error {
                     return Err(error.clone());
                 }
-                let full = audio.samples.len() >= audio.rate as usize * capture::MAX_SECONDS;
+                let full = audio.samples.len() >= audio.rate as usize * capture::MAX_SECONDS
+                    || started.elapsed() >= Duration::from_secs(capture::MAX_SECONDS as u64);
                 let should_preview = live
                     && last_preview.elapsed() >= Duration::from_secs(4)
                     && !state.preview_pending;
@@ -299,12 +320,17 @@ fn start_recording(app: &tauri::AppHandle, external: bool) -> Result<(), String>
                 }
                 if let Some((rate, samples)) = preview_data {
                     // One in-flight preview at most; snapshots use the last 12 seconds.
+                    // Write outside the shared lock so Cancel and the UI stay responsive.
+                    drop(state);
                     let preview = path.with_file_name("preview.wav");
                     capture::save(&preview, rate, &samples)?;
-                    let settings = state.settings.clone();
+                    let mut state = shared.lock().unwrap();
+                    if state.session != session {
+                        return Ok(());
+                    }
                     let request = json!({"command":"preview","id":session,"audio":preview,
-                        "language":if settings.language == "auto" { None } else { Some(settings.language) },
-                        "vad":settings.vad,"hotwords":settings.terminology});
+                        "language":state.settings.requested_language(),
+                        "vad":state.settings.vad,"hotwords":state.settings.terminology});
                     state
                         .worker
                         .as_mut()
@@ -314,6 +340,8 @@ fn start_recording(app: &tauri::AppHandle, external: bool) -> Result<(), String>
                     last_preview = Instant::now();
                 }
             }
+            // Stop/release or the time limit: the user is now waiting for text.
+            let stopped_at = Instant::now();
             drop(stream);
             let audio = audio.lock().unwrap();
             if let Some(error) = &audio.error {
@@ -326,19 +354,21 @@ fn start_recording(app: &tauri::AppHandle, external: bool) -> Result<(), String>
                 return Ok(());
             }
             state.recording = None;
+            state.stopped_at = Some(stopped_at);
             state.view.phase = "transcribing".into();
             state.view.message = "Transcribing on your computer…".into();
             state.view.seconds = audio.samples.len() as f64 / audio.rate as f64;
-            let settings = state.settings.clone();
+            let settings = &state.settings;
+            let request = json!({
+                "command":"transcribe","id":session,"audio":path,
+                "language":settings.requested_language(),
+                "vad":settings.vad,"mode":settings.mode,"remove_fillers":settings.remove_fillers,
+                "hotwords":settings.terminology});
             state
                 .worker
                 .as_mut()
                 .ok_or("Speech engine unavailable")?
-                .send(json!({
-                "command":"transcribe","id":session,"audio":path,
-                "language":if settings.language == "auto" { None } else { Some(settings.language) },
-                "vad":settings.vad,"mode":settings.mode,"remove_fillers":settings.remove_fillers,
-                "hotwords":settings.terminology}))?;
+                .send(request)?;
             emit(&app, &state);
             Ok(())
         })();
@@ -390,23 +420,36 @@ fn recording(app: tauri::AppHandle, active: bool) -> Result<(), String> {
 fn cancel(app: tauri::AppHandle) -> Result<(), String> {
     let shared = app.state::<Shared>();
     let mut state = shared.lock().unwrap();
+    if !matches!(state.view.phase.as_str(), "recording" | "transcribing") {
+        return Ok(());
+    }
     if let Some(stop) = state.recording.take() {
         let _ = stop.send(true);
     }
-    let restart = state.view.phase == "transcribing" || state.preview_pending;
+    // The session directory lives until the transcript arrives. A "transcribing"
+    // phase without it means native insertion is running: no worker reload needed.
+    let inserting = state.view.phase == "transcribing" && state.session_dir.is_none();
+    let restart = state.preview_pending || (state.view.phase == "transcribing" && !inserting);
     state.session += 1;
     state.target = None;
     state.view.text.clear();
     state.view.raw_text.clear();
     state.view.partial.clear();
-    state.view.phase = "ready".into();
-    state.view.message = "Cancelled. Audio and transcript discarded.".into();
-    state.session_dir = None;
+    state.view.clear_measurements();
+    state.view.phase = if restart { "loading" } else { "ready" }.into();
+    state.view.message = if inserting {
+        "Insertion cancelled. Characters already sent stay in the target field; review it."
+    } else {
+        "Cancelled. Audio and transcript discarded."
+    }
+    .into();
+    let directory = state.session_dir.take();
     emit(&app, &state);
     drop(state);
     if restart {
         launch_worker(&app, false)?;
     }
+    drop(directory);
     Ok(())
 }
 
@@ -546,6 +589,7 @@ fn main() {
                 session_dir: None,
                 preview_pending: false,
                 worker_generation: 0,
+                stopped_at: None,
             }));
             app.manage(shared);
             // Configured WebViews can execute IPC while they are being created.

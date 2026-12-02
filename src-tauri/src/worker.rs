@@ -17,13 +17,11 @@ pub struct Worker {
 }
 
 impl Worker {
-    pub fn start(app: AppHandle, generation: u64) -> Result<Self, String> {
+    pub fn start(app: AppHandle, generation: u64, download: bool) -> Result<Self, String> {
         let resources = app.path().resource_dir().map_err(|e| e.to_string())?;
         let bundled = resources.join("worker").join("soniq-worker.exe");
         let mut command;
-        if bundled.is_file() {
-            command = Command::new(bundled);
-        } else if cfg!(debug_assertions) {
+        if cfg!(debug_assertions) {
             let project = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
                 .parent()
                 .unwrap();
@@ -35,8 +33,13 @@ impl Worker {
             command
                 .args(["-u", "-m", "soniq.worker"])
                 .current_dir(project);
+        } else if bundled.is_file() {
+            command = Command::new(bundled);
         } else {
             return Err("Bundled speech engine is missing. Reinstall SONIQ.".into());
+        }
+        if download {
+            command.arg("--download");
         }
         command
             .creation_flags(0x08000000)

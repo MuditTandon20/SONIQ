@@ -11,6 +11,14 @@ import sys
 from .audio import microphones, record
 from .asr import Transcriber
 from .evaluation import evaluate, read_manifest
+from .experiments import compare_chunks, peak_memory_bytes
+
+
+def write_report(path: Path, result: dict) -> None:
+    """Never overwrite: mode "x" also guards against a file created during the run."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("x", encoding="utf-8") as output:
+        json.dump(result, output, ensure_ascii=False, indent=2)
 
 
 def main(argv=None) -> int:
@@ -29,7 +37,9 @@ def main(argv=None) -> int:
     benchmark = commands.add_parser("evaluate", help="Compare configurations on reference JSONL")
     benchmark.add_argument("manifest", type=Path)
     benchmark.add_argument("--repeats", type=int, default=1)
-    benchmark.add_argument("--report", type=Path, help="Opt-in storage of transcripts and references")
+    benchmark.add_argument("--summary-only", action="store_true", help="Omit paths and text from results")
+    benchmark.add_argument("--report", type=Path,
+                           help="Save results; use --summary-only to omit sample paths and text")
     experiment = commands.add_parser("experiment", help="Measure chunk-size accuracy and latency")
     experiment.add_argument("manifest", type=Path)
     experiment.add_argument("--model", default="tiny")
@@ -41,11 +51,15 @@ def main(argv=None) -> int:
         command.add_argument("--model", nargs="+" if command is benchmark else None,
                              default=["base"] if command is benchmark else "base")
         command.add_argument("--compute-type", choices=["int8", "float32"], default="int8")
-        command.add_argument("--language", help="Language code, e.g. en or hi; default auto-detect")
+        command.add_argument("--language", help="en, hi, hinglish or a Whisper language code; default auto-detect")
+        command.add_argument("--vad", action="store_true", help="Filter silence before recognition")
         command.add_argument("--beam-size", type=int, default=5)
         command.add_argument("--download", action="store_true", help="Allow model download from Hugging Face")
     args = parser.parse_args(argv)
     try:
+        # Fail before a long evaluation rather than discarding its results afterwards.
+        if getattr(args, "report", None) and args.report.exists():
+            raise ValueError(f"Refusing to overwrite report {args.report}.")
         if args.command == "devices":
             devices = microphones()
             if not devices:
@@ -56,13 +70,10 @@ def main(argv=None) -> int:
             result = record(args.output, args.seconds, args.device)
             print("Recording stopped.", flush=True)
         elif args.command == "experiment":
-            from .experiments import compare_chunks
             result = compare_chunks(read_manifest(args.manifest), args.model, args.chunks,
                                     args.language, args.vad)
             if args.report:
-                args.report.parent.mkdir(parents=True, exist_ok=True)
-                with args.report.open("x", encoding="utf-8") as output:
-                    json.dump(result, output, ensure_ascii=False, indent=2)
+                write_report(args.report, result)
         else:
             if args.beam_size < 1:
                 raise ValueError("Beam size must be positive.")
@@ -72,7 +83,7 @@ def main(argv=None) -> int:
                         raise ValueError(f"Audio file does not exist: {path}")
                 engine = Transcriber(args.model, args.compute_type, args.download)
                 result = {"model_load_seconds": engine.load_seconds,
-                          "results": [engine.transcribe(path, args.language, args.beam_size)
+                          "results": [engine.transcribe(path, args.language, args.beam_size, args.vad)
                                       for path in args.audio]}
             else:
                 if args.repeats < 1:
@@ -82,14 +93,16 @@ def main(argv=None) -> int:
                           "python": platform.python_version(), "processor": platform.processor(),
                           "logical_cpus": os.cpu_count(),
                           "packages": {name: version(name) for name in
-                                       ("faster-whisper", "ctranslate2", "sounddevice", "jiwer", "numpy")}},
+                                       ("faster-whisper", "ctranslate2", "av", "filelock",
+                                        "sounddevice", "jiwer", "numpy")}},
                           "configurations": [evaluate(entries, model, args.compute_type,
-                              args.language, args.repeats, args.beam_size, args.download)
+                              args.language, args.repeats, args.beam_size, args.download,
+                              args.vad, args.summary_only)
                               for model in args.model]}
+                # Whole-process peak: run one model per command for per-model memory.
+                result["peak_process_memory_bytes"] = peak_memory_bytes()
                 if args.report:
-                    args.report.parent.mkdir(parents=True, exist_ok=True)
-                    with args.report.open("x", encoding="utf-8") as output:
-                        json.dump(result, output, ensure_ascii=False, indent=2)
+                    write_report(args.report, result)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
     except (KeyboardInterrupt, EOFError):

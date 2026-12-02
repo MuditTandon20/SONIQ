@@ -2,6 +2,31 @@
 
 Local, Windows-first voice dictation with a Tauri desktop interface and a reusable Python speech engine. Audio recognition stays on your device. The CLI remains available for recording, evaluation and experiments.
 
+Start with the [Hinglish project walkthrough and 12 interview questions with answers](docs/PROJECT-GUIDE.md), or the English [plain-language explanation and interview guide](docs/INTERVIEW-GUIDE.md). The [speech benchmark](docs/BENCHMARKS.md) covers English, Hindi and mixed Hindi/English. [Security checks](docs/SECURITY.md) cover the desktop, worker and dependencies.
+
+## Results at a glance
+
+Measured on 2026-12-02 on the development laptop (CPU only, INT8, VAD on, `small` model, beam 5) with 20 public clips per language. Full tables, method and caveats are in [BENCHMARKS](docs/BENCHMARKS.md).
+
+| Measure | English | Hindi | Hinglish |
+| --- | ---: | ---: | ---: |
+| Word error rate (WER) | 6.59% | 57.31% | 78.82% |
+| Character error rate (CER) | 2.81% | 25.07% | 58.42% |
+| Speed (real-time factor, lower is faster) | 0.33 | 1.06 | 2.72 |
+
+| Engineering measure | Value |
+| --- | --- |
+| Worker cold start to ready (`small`, cached) | 1.6 s |
+| English clip, request to transcript through the real worker (median, `small` / `base`) | 1.81 s / 0.65 s |
+| Worker overhead beyond model inference | about 20 ms per request |
+| Peak RAM (`tiny` / `base` / `small`, English) | 268 / 334 / 708 MiB |
+| Model weights on disk (`tiny` / `base` / `small`) | 75 / 142 / 464 MB |
+| Release executable / installer (2026-12-02 build, unsigned) | 8.4 MiB / 73.7 MiB |
+| One real dictation in the app (English, `base`, 5.2 s of speech) | text ready 1.0 s after stop, 6.0× real time |
+| Automated tests | 61 Python, 10 Rust |
+
+English is usable; Hindi and Hinglish remain experimental. Timings vary up to about 4× between runs on this laptop (see [CHALLENGES C18](docs/CHALLENGES.md)), so treat them as one sample. After each dictation the app shows its own measured audio length, time from stop to transcript, recognition time, real-time speed and word count.
+
 Source repository: [MuditTandon20/SONIQ](https://github.com/MuditTandon20/SONIQ).
 
 Application code is MIT licensed; dependencies, evaluation audio and model weights retain their own licenses.
@@ -28,7 +53,7 @@ Development requires Node 22.12+, Rust stable with the MSVC target, Visual Studi
 
 Automatic insertion is off by default. Windows offers no atomic focus-check-and-type operation: another app can change focus in the brief interval before Unicode input delivery. Use manual copy for sensitive applications. Multiline/control-character transcripts also require manual copying to avoid sending form-submission keys. Elevated apps, protected fields, custom editors and providers without reliable accessibility metadata may reject insertion. Successful input delivery cannot prove the application accepted every character. Notepad and browser-field acceptance checks must be reported separately from native unit tests.
 
-Preferences offer English/Hindi/automatic language detection, tiny/base/small models, int8/float32 CPU execution, terminology hints, optional Silero silence filtering, and opt-in cleanup. Verbatim is the default. Cleanup only adjusts whitespace, optional “um”/“uh” removal, and sentence paragraph breaks; digit-bearing and recognizable technical text stays verbatim. Names and facts still require review. No LLM is enabled without a fixed-set quality comparison demonstrating a useful improvement.
+Preferences offer separate English, Hindi, Hinglish and automatic language detection, tiny/base/small models, int8/float32 CPU execution, terminology hints, optional Silero silence filtering, and opt-in cleanup. Verbatim is the default. Cleanup only adjusts whitespace, optional “um”/“uh” removal, and sentence paragraph breaks; digit-bearing and recognizable technical text stays verbatim. Names and facts still require review. No LLM is enabled without a fixed-set quality comparison demonstrating a useful improvement.
 
 Experimental live preview refreshes a rolling 12-second window at most once every four seconds, with one request in flight. It is provisional, may repeat/change text, and is never inserted. Final ASR uses the complete bounded recording. This is windowed re-transcription, not an incremental Whisper decoder. Silence filtering does not automatically stop recording; the user controls boundaries.
 
@@ -74,12 +99,12 @@ The helper invokes the production native field code and accepts only fixed fixtu
 
 ```powershell
 Set-Location .\SONIQ
-py -3.10 -m venv .venv
+py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e '.[test]'
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Python 3.10 or later is required. Activation is unnecessary. The faster-whisper dependency uses native CTranslate2 and PyAV wheels; if Windows reports a missing runtime DLL, install Microsoft's supported Visual C++ x64 Redistributable. No CUDA or system FFmpeg installation is required for this CPU baseline.
+Use Python 3.12 for the tested setup (minimum 3.11 for the patched model-cache lock library). Activation is unnecessary. The faster-whisper dependency uses native CTranslate2 and PyAV wheels. If Windows reports a missing runtime DLL, install Microsoft's supported Visual C++ x64 Redistributable. The CPU setup includes its audio decoder.
 
 ## Record and transcribe
 
@@ -97,7 +122,7 @@ Recording waits for Enter, displays RECORDING, then stops after the requested du
 
 `--download` permits the faster-whisper model downloader to fetch weights from identified Hugging Face repositories, such as [Systran/faster-whisper-base](https://huggingface.co/Systran/faster-whisper-base). It never uploads your audio. Downloads can be large; remove the flag once cached. A local converted model directory also works as `--model`. Use multilingual `tiny`, `base`, or `small` for Hindi; omit `--language` for detection or use `hi`. A preliminary licensed 20-clip Hindi test had high word error rates, including about 57.5% with small and VAD through the packaged worker. Hindi/Hinglish should be treated as experimental; reliable everyday quality has not been established. See CHALLENGES for the pinned subset and limitations. Review each model's license before redistribution.
 
-Transcription accepts multiple files and loads the model once per command. The default is multilingual base, CPU, int8, beam size 5. Use `--compute-type float32` or `--beam-size 1` for measured comparisons. WAV, FLAC and other formats supported by PyAV are decoded to mono 16 kHz. Exact digital silence returns an empty transcript; ambient noise can still produce hallucinations. No VAD or cleanup model is enabled.
+Transcription accepts multiple files and loads the model once per command. The default is multilingual base, CPU, int8, beam size 5. Use `--compute-type float32` or `--beam-size 1` for measured comparisons. WAV, FLAC and other formats supported by PyAV are decoded to mono 16 kHz. Exact digital silence returns an empty transcript; ambient noise can still produce hallucinations. Silero VAD runs only with `--vad`; the CLI applies no text cleanup.
 
 ## Evaluate real recordings
 
@@ -112,7 +137,7 @@ New-Item -ItemType Directory -Force reports | Out-Null
 
 Replace the example reference with your real transcript. Reports contain corpus WER/CER, model startup, audio decoding and inference times, aggregate real-time factor, median latency, configuration and dependency versions. p95 is reported only for at least 20 observations. Repetitions reuse the model but include the first inference; there is no hidden warmup. One clip cannot establish general accuracy. Compare identical recordings, references, language and decoding settings. Normalization applies NFC, case folding, punctuation-to-spaces and whitespace collapse; Hindi vowel marks remain intact. Spaces count in CER. Empty references permit silence/hallucination tests; jiwer counts insertions for these cases.
 
-JSON is printed to the terminal. Transcripts are persisted only if you explicitly redirect output or request `--report`; report paths must not exist already. Shell history and terminal scrollback can still retain text. Recordings remain at the output paths you select. The project lives in OneDrive: local files may be synced by your OS account independently of this application. Choose a non-synced location for sensitive recordings, reports, or model caches. The application has no telemetry, clipboard monitoring, web server, or transcript history.
+JSON is printed to the terminal. Evaluation with `--summary-only` omits sample paths, references and hypotheses, including when saving a report. Otherwise transcripts are persisted only if you explicitly redirect output or request `--report`; report paths must not exist already. Shell history and terminal scrollback can still retain text. Recordings remain at the output paths you select. The project lives in OneDrive: local files may be synced by your OS account independently of this application. Choose a non-synced location for sensitive recordings, reports, or model caches. The application has no telemetry, clipboard monitoring, web server, or transcript history.
 
 ## Verification and boundaries
 

@@ -1,4 +1,4 @@
-from io import StringIO
+from io import BytesIO, StringIO
 import json
 
 import pytest
@@ -65,3 +65,71 @@ def test_cleanup_opt_in_and_preserves_hindi_and_original():
 def test_unknown_cleanup_mode_rejected():
     with pytest.raises(ValueError):
         clean_text("hello", "unknown")
+
+
+def test_worker_rejects_nonboolean_download_before_loading(monkeypatch):
+    monkeypatch.setattr(worker, "Transcriber", lambda *args: pytest.fail("Unexpected model load"))
+    output = StringIO()
+    worker.serve(BytesIO(b'{"id":3,"command":"load","download":"false"}\n'), output)
+    assert json.loads(output.getvalue()) == {
+        "event": "error", "id": 3, "message": "download must be true or false."
+    }
+
+
+def test_worker_accepts_utf8_bom_from_windows_powershell(monkeypatch):
+    monkeypatch.setattr(worker, "Transcriber", lambda *args: pytest.fail("Unexpected model load"))
+    output = StringIO()
+    worker.serve(BytesIO(b'\xef\xbb\xbf{"id":5,"command":"load","download":"no"}\n'), output)
+    assert json.loads(output.getvalue())["id"] == 5
+
+
+def test_worker_discards_oversized_frame_then_reads_next_command():
+    stream = BytesIO(b"x" * (worker.MAX_COMMAND_BYTES * 3) + b'\n{"id":4,"command":"bad"}\n')
+    output = StringIO()
+    worker.serve(stream, output)
+    first, second = map(json.loads, output.getvalue().splitlines())
+    assert first["message"] == "Command exceeds 64 KiB."
+    assert second["id"] == 4 and second["event"] == "error"
+
+
+@pytest.mark.parametrize("field,value,message", [
+    ("language", ["en"], "language must be a string."),
+    ("hotwords", 5, "hotwords must be a string."),
+    ("mode", "shout", "Unknown writing mode."),
+    ("remove_fillers", "yes", "remove_fillers must be true or false."),
+])
+def test_worker_rejects_bad_transcription_fields_before_inference(monkeypatch, field, value, message):
+    class Engine:
+        load_seconds = 0
+
+        def __init__(self, *args):
+            pass
+
+        def transcribe(self, *args, **kwargs):
+            pytest.fail("Invalid requests must not reach inference")
+
+    monkeypatch.setattr(worker, "Transcriber", Engine)
+    requests = [{"command": "load"}, {"id": 7, "command": "transcribe", "audio": "x.wav", field: value}]
+    output = StringIO()
+    worker.serve(StringIO("\n".join(json.dumps(r) for r in requests)), output)
+    assert json.loads(output.getvalue().splitlines()[1]) == {"event": "error", "id": 7, "message": message}
+
+
+def test_worker_download_needs_both_startup_flag_and_request(monkeypatch):
+    calls = []
+
+    class Engine:
+        load_seconds = 0
+
+        def __init__(self, model, compute, download):
+            calls.append(download)
+
+    monkeypatch.setattr(worker, "Transcriber", Engine)
+    request = b'{"command":"load","download":true}\n'
+    denied = StringIO()
+    worker.serve(BytesIO(request), denied)
+    assert json.loads(denied.getvalue())["event"] == "error"
+    assert calls == []
+    worker.serve(BytesIO(request), StringIO(), allow_download=True)
+    worker.serve(BytesIO(b'{"command":"load"}\n'), StringIO(), allow_download=True)
+    assert calls == [True, False]

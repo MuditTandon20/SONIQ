@@ -1,7 +1,5 @@
 """PyInstaller entry point; all diagnostics remain on stderr."""
-import sys
-from soniq.worker import serve
+from soniq.worker import main
 
-sys.stdin.reconfigure(encoding="utf-8")
-sys.stdout.reconfigure(encoding="utf-8")
-serve(sys.stdin, sys.stdout)
+if __name__ == "__main__":
+    main()

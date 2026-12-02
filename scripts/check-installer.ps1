@@ -16,7 +16,7 @@ try {
     if (-not $process.WaitForExit(60000)) { throw 'Installer timed out.' }
     if ($process.ExitCode -ne 0) { throw "Installer exit code $($process.ExitCode)." }
     $installed = $true
-    foreach ($relative in @('soniq.exe','worker/soniq-worker.exe','LICENSE','THIRD_PARTY_NOTICES.md','licenses/CTranslate2-4.9.0-LICENSE.txt','licenses/tqdm-4.70.1-LICENCE.txt','licenses/MPL-2.0.txt','uninstall.exe')) {
+    foreach ($relative in @('soniq.exe','worker/soniq-worker.exe','LICENSE','THIRD_PARTY_NOTICES.md','licenses/CTranslate2-4.9.1-LICENSE.txt','licenses/tokenizers-0.23.3-LICENSE.txt','licenses/tqdm-4.70.1-LICENCE.txt','licenses/MPL-2.0.txt','uninstall.exe')) {
         if (-not (Test-Path -LiteralPath (Join-Path $installRoot $relative) -PathType Leaf)) { throw "Missing resource $relative." }
     }
     foreach ($source in Get-ChildItem -LiteralPath (Join-Path $projectRoot 'docs/licenses') -File) {

@@ -1,5 +1,78 @@
 # Actual challenges and verification
 
+## C20 - Installer check failed on a byte-order mark (2026-12-02)
+
+Observed: after rebuilding, `scripts/check-installer.ps1` installed the app and verified notice hashes, then failed: the frozen worker did not return the expected offline missing-model error. A debug copy printed the actual reply: `Unexpected UTF-8 BOM (decode using utf-8-sig)`, with no request id.
+
+Confirmed cause: in this session, Windows PowerShell's redirected standard input prefixed the first command with a UTF-8 BOM, and `json.loads` rejects it. The same command piped without a BOM returned the expected error. The Rust desktop sends plain UTF-8, so the app itself was not affected.
+
+Fix: the worker decodes byte commands with `utf-8-sig`, which drops a leading BOM. A new test sends a BOM-prefixed command; it failed before the fix and passes after. The rebuilt installer then passed install, notice hashes, frozen worker without external Python, offline missing-model reply and uninstall. No microphone or model download was used.
+
+## C19 - Slow Hindi clips were decoder retries, and removing them cost accuracy (2026-12-02)
+
+Observed: through the real worker, Hindi `small` had a median of 5.29 s per clip but a p95 of 49.95 s. Per-segment temperatures showed the slow clips were faster-whisper temperature fallback: clip 6 retried up to 0.6 and clip 17 through 1.0.
+
+Tried on all 20 Hindi clips, rotating settings per clip: `condition_on_previous_text=False` (no benefit; clips fit one window), a limited 0.0/0.2/0.4 ladder, and no fallback. No fallback cut total inference from 187.0 s to 116.2 s and the slowest clip from 54.9 s to 10.1 s, but WER rose from 57.87% to 60.53% and three clips produced repetitive text. The limited ladder matched no-fallback quality with less speed gain.
+
+Outcome: the default stays; accuracy and non-repetitive output beat worst-case speed. Default Hindi WER also varied between runs (55.22%, 57.31%, 57.87%) because fallback samples randomly. The Hinglish run was stopped unfinished. Full table in [BENCHMARKS](BENCHMARKS.md).
+
+## C18 - A CPU-thread "speed-up" that was measurement noise (2026-12-02)
+
+**Hypothesis:** faster-whisper's default `cpu_threads=0` gives CTranslate2 its default of four threads, which underuses this 8-core/12-thread i5-12450HX, so setting more threads should speed up recognition.
+
+**First observation (misleading):** one pass over the same six cached English FLEURS clips (base, INT8, beam 5, English) took 16.57 s at the default and 7.22 s at 12 threads, which looked like a 2.3× gain. A reversed-order repeat gave 7.4–8.0 s at the default against 5.0–6.0 s at 12 threads.
+
+**Controlled check:** default and 12 threads were alternated three times per model in fresh model instances:
+
+| Model | Default (s) | 12 threads (s) | Median default | Median 12 threads |
+| --- | --- | --- | ---: | ---: |
+| base | 14.20, 15.48, 14.97 | 15.97, 15.96, 16.23 | 14.97 | 15.97 |
+| small | 40.03, 35.09, 40.72 | 41.39, 40.52, 39.77 | 40.03 | 40.52 |
+
+**Confirmed cause of the earlier gap:** none of it came from the thread setting. The same configuration ran 2–3× faster or slower between runs on this laptop (Balanced power plan, hybrid P/E cores, idle at 14% load with no competing process found), so sequential one-off runs confounded machine state with the setting.
+
+**Outcome:** the thread setting was not changed. The first call was also no slower than the second on the same clip, so a model warm-up pass was not added. Benchmarks now run sequentially, one model per process, and report medians with this variance stated. Timing comparisons need alternated repetitions, not single runs.
+
+## C17 - Source audit findings (2026-12-02)
+
+A full source review (Python, Rust, React, scripts, CI and docs) started from the uncommitted C16 work, which was preserved. Baseline: 55 Python tests, venv `pip check`, nine Rust tests, rustfmt, strict all-target Clippy, frontend build and `npm audit --omit=dev` (zero findings) passed. Defects confirmed by reading the code, then fixed:
+
+- **Report overwrite found late.** `evaluate`/`experiment --report` opened the report with mode `x` only after the whole run, so an existing path discarded all results with an error. The CLI now refuses an existing report path before loading anything; mode `x` still guards against a file created mid-run.
+- **Inference before validation.** The worker validated `mode` and `remove_fillers` only after decoding, and passed `language`/`hotwords` through unchecked, so a malformed request could cost a full recognition pass or surface an obscure library error. All transcription fields are now validated first.
+- **Disk write under the global lock.** The capture thread wrote each live-preview WAV (up to 12 seconds of audio) while holding the shared runtime lock, briefly blocking Cancel, snapshots and state events. The write now happens outside the lock, and the session is rechecked before sending the preview request.
+- **Needless model reload on cancel.** Cancelling during automatic insertion (phase `transcribing`, no recognition pending) killed and reloaded the worker. It now reloads only when recognition or a preview is actually in flight, and the message says that characters already sent stay in the target field.
+- **One unreadable device name hid all microphones.** `capture::devices` failed the whole Preferences list if any input name could not be read; it now skips that input, as recording already did.
+- **Indicator Cancel errors were unhandled** promise rejections; they now appear in the indicator's status line.
+- The unused `Win32_System_Variant` feature of the `windows` crate was removed after a successful strict build without it. README's statement that the CLI had no VAD was stale (`--vad` exists).
+
+Five Python tests and one Rust test were added. After the fixes: 60 Python tests, venv `pip check`, ten Rust tests, rustfmt, strict all-target Clippy, frontend build, `npm audit --omit=dev` and `git diff --check` passed. A real source worker loaded cached base offline (`HF_HUB_OFFLINE=1`), rejected an unknown writing mode and a non-string language without inference, transcribed a generated one-second tone (hypothesis not printed or saved) and exited 0 on shutdown. Native behaviour of the lock, cancel and device-list changes was checked by compilation and Clippy only; no app was launched and no microphone was activated for this audit.
+
+## C16 - Continuation verification and runtime mismatch (2026-11-29)
+
+Continuation began with uncommitted language, worker-validation, cancellation, UI and dependency changes already present. Existing changes were retained. The README's missing BENCHMARKS and SECURITY documents were added to separate model evidence, scanner scope and remaining acceptance gates. No commit or push was made.
+
+The initial `.venv` used Python 3.10.11 and filelock 4.1.0 despite source requirements of Python >=3.11 and filelock >=4.2.1. Fifty tests and `pip check` passed initially, but did not establish source/runtime compatibility. A previously prepared Python 3.12.16 environment passed the same checks. Its cached 41-package set was reused offline for the active `.venv`; the old environment was moved to ignored `artifacts/legacy-python310-20261129` after absolute-path validation. No model download was needed. The repaired `.venv` passed 55 tests and `pip check`. The installed CLI and `python -m soniq --help` worked, including outside the checkout.
+
+Five added cases cover four language/script modes and summary evaluation's omission of per-sample text/paths, including VAD and prompt metadata. Real WAV decoding remains separate from mocked microphone/model tests. Nine Rust tests, strict all-target Clippy, Rust formatting and the TypeScript/Vite production build passed. No physical microphone was exercised.
+
+A Vite development-page browser check timed out loading. Its cause remains unknown. The built-assets retry passed missing-native-bridge refusal, four language choices, draft/save behavior, four viewport widths and reduced motion, with no observed page errors. This used a view-only mocked bridge that rejected recording/download commands; it does not prove native IPC or microphone behavior.
+
+Fresh npm and prepared Python 3.12 scans reported zero known vulnerabilities (41 Python distributions). The existing updated-lockfile Rust report recorded zero vulnerabilities plus warnings for chrono, proc-macro-error, safemem and glib. Those warnings remain. See [SECURITY](SECURITY.md) for scope; no fresh hosted CI result or complete audit is claimed.
+
+PyInstaller rebuilt the frozen worker with Python 3.12.16, warning that optional ONNX quantization tooling was absent. Real source and rebuilt frozen workers separately loaded cached small offline, completed Hindi and Hinglish commands with VAD/verbatim preservation and refused downloads without the startup flag. Recognition hypotheses were checked in memory and not saved. This used one existing public Hindi fixture, so does not establish Hinglish quality. Broad Hugging Face submodule collection during packaging also made an observed HTTP GET to its agent-harness registry; no audio was involved. The packaging build was not network-isolated.
+
+The new worker inventory covered 12 distribution metadata directories and 138 executable/native/model files, finding absent package-level license texts for CTranslate2 4.9.1 and tokenizers 0.23.3. Versioned upstream copies and hashes were added to the notices/resources and installer checks. Broader exact-native-build corresponding-source/notice review remains open.
+
+On identical 20 Hindi clips with cached small, INT8, Hindi, beam 5, VAD and no hotwords, the fixed Devanagari prompt changed WER from 55.22% to 55.60% and CER from 23.65% to 22.53%. This is mixed evidence, not a clear word-accuracy improvement. See [BENCHMARKS](BENCHMARKS.md) for provenance and settings. Concurrent comparison/build load prevents isolated performance conclusions.
+
+The historical cancellation observer still referenced the old worker/application identifier and an obsolete empty-preview caption. A new ignored observer was prepared with SONIQ names, actual-window PID validation and the current empty state. Preparation does not arm it, start capture or establish an interactive pass. Remaining owner-guided checks and release gates remain open unless separately recorded below.
+
+### C16 packaging and native results
+
+The native release executable and updated unsigned NSIS installer rebuilt successfully. Installer size is 77,276,874 bytes; SHA-256 `BA4FFF473F82CA3CE1CB3792C67B54DA94D2EFB3585C9B145BE3DE7291D07047`. The isolated TEMP installation passed executable/worker presence and notice hashes, installed frozen-worker offline missing-model handling with an empty cache and external Python removed from PATH, normal worker shutdown and uninstall. Its signature status is NotSigned. This development-machine check does not establish clean consumer-machine, signing or public-release acceptance.
+
+Actual native WebView inspection reached ready/off with an empty preview, enabled Start, four language options and unchanged saved preferences after navigation. The first observer assertion checked the rendered button immediately after an IPC ready snapshot and saw it disabled; a later UI Automation snapshot saw it enabled. Waiting for the actual rendered control before asserting allowed the retry to pass. No app-code workaround or microphone activation was used. The inspected idle/empty app closed normally, its old frozen worker exited, and the app was reopened without the temporary remote-debugging port.
+
 ## C1 — Device metadata changed between assumptions and installed API
 
 **Component:** microphone enumeration.
