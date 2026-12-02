@@ -11,11 +11,13 @@ use std::{
 pub const MAX_SECONDS: usize = 120;
 
 pub fn devices() -> Result<Vec<String>, String> {
-    cpal::default_host()
+    // Skip an input whose name cannot be read, as `start` does, rather than
+    // hiding every other microphone from Preferences.
+    Ok(cpal::default_host()
         .input_devices()
         .map_err(|e| e.to_string())?
-        .map(|d| d.name().map_err(|e| e.to_string()))
-        .collect()
+        .filter_map(|device| device.name().ok())
+        .collect())
 }
 
 pub struct Audio {

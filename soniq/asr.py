@@ -8,6 +8,13 @@ import numpy as np
 from .audio import load_audio
 
 
+# Short, fixed script examples steer the decoder without using a user's history.
+SCRIPT_HINTS = {
+    "hi": "नमस्ते। आज हम हिंदी में बात कर रहे हैं।",
+    "hinglish": "आज की meeting में हम project का update देंगे।",
+}
+
+
 class Transcriber:
     def __init__(self, model="base", compute_type="int8", download=False):
         from faster_whisper import WhisperModel
@@ -51,8 +58,11 @@ class Transcriber:
         detected = language
         # Exact digital silence is deterministic; quiet speech is not discarded.
         if np.any(audio):
-            segments, info = self.model.transcribe(audio, language=language, beam_size=beam_size,
-                                                    vad_filter=vad, task="transcribe", hotwords=hotwords)
+            segments, info = self.model.transcribe(
+                audio, language="hi" if language == "hinglish" else language,
+                beam_size=beam_size, vad_filter=vad, task="transcribe", hotwords=hotwords,
+                initial_prompt=SCRIPT_HINTS.get(language),
+            )
             text = "".join(segment.text for segment in segments).strip()
             detected = info.language
         elapsed = perf_counter() - started

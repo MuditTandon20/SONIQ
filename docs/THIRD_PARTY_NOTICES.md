@@ -1,5 +1,14 @@
 # Third-party components and redistribution
 
+## Current worker inventory - 2026-11-29
+
+The Python 3.12 rebuild has 12 bundled distribution metadata directories and 138 executable/native/model files. The inventory found no license text in the checked package/metadata locations for CTranslate2 4.9.1 and tokenizers 0.23.3. Supplementary copies from their versioned upstream sources are included by the existing `docs/licenses/` resource mapping:
+
+- [CTranslate2 4.9.1 upstream license](https://github.com/OpenNMT/CTranslate2/blob/v4.9.1/LICENSE), saved as `CTranslate2-4.9.1-LICENSE.txt`, SHA-256 `54aa79d9fe3c09e67a16dcd95b9e88676405a6ec174efda31036983cf7672ecb`.
+- [tokenizers 0.23.3 upstream license](https://github.com/huggingface/tokenizers/blob/v0.23.3/LICENSE), saved as `tokenizers-0.23.3-LICENSE.txt`, SHA-256 `c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4`.
+
+The historical 4.9.0 copy below remains as evidence for the earlier worker. These additional texts address the observed package-level gaps; exact native/transitive corresponding-source and notice review is still incomplete. The inventory report remains ignored at `reports/worker-inventory-20261129.json`.
+
 SONIQ application source is MIT licensed. That does not relicense bundled third-party code, native libraries or model weights. Runtime package metadata and available license files are retained in the packaged worker's `_internal/*dist-info` directories.
 
 Principal components: faster-whisper and CTranslate2 (MIT), NumPy (BSD), PyAV (BSD source), ONNX Runtime (MIT), Hugging Face Hub/tokenizers (Apache-2.0), Python (PSF), Tauri/React and their transitive dependencies. Refer to the actual versions and provided upstream license texts; this list is not a complete dependency-license audit.

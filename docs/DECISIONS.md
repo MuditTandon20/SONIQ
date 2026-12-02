@@ -1,5 +1,21 @@
 # Decisions
 
+## D16 - Audit fixes stay inside existing boundaries (2026-12-02)
+
+The source audit in [CHALLENGES C17](CHALLENGES.md) fixed defects without new dependencies, layers or abstractions. Validation moved to the worker's existing request boundary; the CLI reuses one non-overwriting report writer; the runtime lock is released around one disk write. The phase field stays a string shared with React rather than becoming a new enum, because that would widen the change without fixing an observed defect. The `windows` crate lost one unused feature. Stringly-typed phases and the hand-built JSON requests remain candidates for a typed protocol only if they cause a real bug.
+
+## D15 - Explicit script modes, bounded worker input and supported runtime (2026-11-29)
+
+Hindi and Hinglish are separate choices. Both select Whisper's Hindi decoder; Hindi supplies a short fixed Devanagari example, while Hinglish supplies a fixed mixed-script example. English and auto-detection receive no initial prompt. These are decoder hints, not an LLM rewrite, transliteration guarantee or use of previous transcripts. Cached-model same-clip comparisons and their limitations belong in [BENCHMARKS](BENCHMARKS.md). Existing saved model preferences are preserved; the unfinished change to the new-profile default selects small. Python CLI defaults remain base.
+
+The worker now limits binary input frames to 64 KiB and drains rejected oversized frames, so their suffix cannot become another command. Strict boolean validation avoids treating the string `"false"` as download authorization. Downloads require a startup flag as well as the load-request flag; the native launcher passes it only for the explicit Download action. The frozen entry point and source worker share that boundary. No dependency was added for these changes.
+
+PyAV is now declared directly because `audio.py` imports it; the existing tested wheel family is bounded to `>=17.1,<18`. It was already a faster-whisper dependency. `filelock>=4.2.1` makes the patched model-cache locking requirement explicit following the local dependency scan; `setuptools>=84.1` raises the build-tool floor. This raises the Python minimum to 3.11, with 3.12 used in CI and local verification. The prepared 3.12 package set was reused offline to repair the active Python 3.10 environment, whose old files remain under ignored artifacts. No model weights were fetched for that runtime repair. `uv` and `pip-audit` are development tools, not application dependencies.
+
+The public fixture preparation helper uses the standard library for FLEURS and a separate evaluation-only PyArrow installation for the CoSHE Parquet file. PyArrow is not imported by the application or added to its runtime dependencies. Fixtures and provenance stay ignored. FLEURS attribution/license is CC-BY-4.0; the CoSHE/Soket Labs subset redistributed by Trelis is CC-BY-NC-4.0. Neither dataset is bundled or used for training.
+
+Preferences keep a draft separate from the saved session settings. A failed save leaves the draft available; unsaved selections do not mislabel the active model/language, and downloads are disabled while a draft is pending. Session directories are shared with the capture thread so cancellation cannot remove a directory while that thread is writing its WAV. The elapsed-time recording limit also covers devices that stop delivering samples. Physical interruption/shutdown evidence remains a separate gate.
+
 ## D1 — Python CLI before desktop integration
 
 Requirement: establish working ASR and measurable quality. Simplest solution: one Python process and CLI arguments. Rejected Tauri, servers and worker IPC until a UI needs them. Cost: blocking commands and no global shortcut. Evidence: current pipeline has no interprocess communication requirement. Reconsider after real microphone and recognition checks pass.

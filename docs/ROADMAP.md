@@ -1,5 +1,33 @@
 # Roadmap
 
+## Metrics and efficiency pass - 2026-12-02 (paused; resume here)
+
+Done: 15-run model matrix (English/Hindi/Hinglish × tiny/base/small × beam 5/1) and real-worker latency, published in [BENCHMARKS](BENCHMARKS.md) and the README. `scripts/summarize-benchmarks.py` (standard library) builds the table. Evaluation reports now include whole-process peak memory. The desktop shows per-dictation audio length, stop-to-transcript time, recognition time, real-time speed and word count, cleared on new sessions and cancellation. Investigated and rejected, with evidence: CPU thread tuning ([C18](CHALLENGES.md)) and decoder fallback changes ([C19](CHALLENGES.md)). `small` stays the default.
+
+Verified: 60 Python tests, venv pip check, strict Clippy, rustfmt, 10 Rust tests, frontend build, `git diff --check`, and a mocked-bridge browser layout check at desktop and 760-pixel widths.
+
+Continued the same day: the release executable (8,777,216 bytes) and unsigned installer (77,276,429 bytes) were rebuilt. The installer check first failed on a byte-order mark ([C20](CHALLENGES.md)); after the worker fix and a new test (61 Python tests), it passed install, notice hashes, offline frozen worker and uninstall. In an owner-started English dictation with `base` through a headset, the app showed 5.2 s audio, ready 1.0 s after stop, 0.86 s recognition, 6.0× real time, 13 words and 1.2 s model load.
+
+Next: optionally finish the Hinglish fallback check; evaluate terminology hints for product names; the earlier physical gates (cancellation during inference, shutdown mid-recording, shortcut-to-target insertion) remain open. Nothing committed or pushed.
+
+## Source audit - 2026-12-02
+
+The owner requested a full engineering/security review with real fixes. The uncommitted 2026-11-29 work below was preserved. Six confirmed defects were fixed (see [CHALLENGES C17](CHALLENGES.md)); docs were synchronized and an English [interview guide](INTERVIEW-GUIDE.md) was added. 60 Python tests, venv `pip check`, ten Rust tests, strict Clippy, rustfmt and the frontend build passed, and a real source worker check passed offline with a cached model. The native app, installer and microphone were not exercised for this audit, so the 2026-11-29 next steps and physical gates below remain the resume point. No commit or push was made.
+
+## Current continuation status - 2026-11-29
+
+Resumed from the existing uncommitted language, worker-validation, cancellation, UI and dependency changes. Preserved that work and the Python CLI. The active `.venv` is now Python 3.12.16, populated offline from the previously prepared 41-package environment; the old Python 3.10 environment is preserved under ignored artifacts. No weights were downloaded and no microphone was activated. Fifty-five Python tests, venv `pip check`, nine Rust tests, strict all-target Clippy, Rust formatting and frontend production build passed. The installed CLI also worked outside the checkout.
+
+Missing [BENCHMARKS](BENCHMARKS.md) and [SECURITY](SECURITY.md) were added, and README/architecture/dependency decisions synchronized. The browser fixture passed four languages, draft/save behavior, responsive widths and reduced motion using built assets. Its development-page navigation timed out with no confirmed cause. Native bridge mocking is separate from native runtime verification.
+
+The Python 3.12 frozen worker rebuilt successfully. Real source/frozen checks loaded cached small offline, completed Hindi/Hinglish-mode VAD commands on one public Hindi fixture, preserved verbatim output and refused unauthorized downloads. No hypotheses were saved. The current worker inventory identified package-level notice gaps for CTranslate2 4.9.1 and tokenizers 0.23.3; pinned supplementary texts and installer checks were updated. Complete native/transitive redistribution review remains open.
+
+Same-clip small/VAD Hindi comparison finished: no-prompt WER/CER 55.22%/23.65%, fixed Devanagari prompt 55.60%/22.53%. This mixed result does not establish a clear improvement. English/Hinglish comparisons are in progress; do not infer their completion from fixture availability. Current benchmark timings overlap build load and are not isolated performance measurements.
+
+The release executable rebuilt. Updated NSIS packaging is in progress; installer existence alone is not success. Next: collect its exit status, run the isolated installer/offline-worker/uninstall check, inspect the actual native app without recording and finish the remaining corpus comparisons. No fresh remote CI, signed/public release or clean consumer-machine pass is claimed. New generated files remain ignored; no commit or push was made.
+
+The old cancellation observer has obsolete pre-SONIQ names and UI text. An updated ignored observer is prepared but not armed. The owner was offered a guided check; no readiness answer or completed new microphone check has been observed. Do not start capture automatically or reuse historical PIDs. Remaining physical gates are inference-time cancellation, recording-time shutdown, shortcut-to-target insertion, fallback/reconnect capture and broader microphone/Hinglish quality. Optional LLM/fine-tuning still lack justified evidence.
+
 ## SONIQ interface and LinkedIn materials - 2026-11-27
 
 The owner requested LinkedIn post/Projects/Featured content with media and an interface inspired by a supplied pearl-and-blue dashboard. The existing desktop now has glass cards, a dimensional microphone button, a setup panel, state-driven recording/processing animations and reduced-motion support. The Python CLI, capture and inference implementation are unchanged; no dependencies were added. LinkedIn drafts were prepared, then deleted at the owner's request. The connected LinkedIn tool supports people search only; nothing has been posted or added to the profile.
@@ -20,7 +48,7 @@ The saved preferences were copied atomically into the new application settings d
 
 Historical verification entries below refer to their recorded commits and hashes. Old component labels are generalized or updated for navigation; those entries do not establish results for the newly renamed installer or vocabulary term.
 
-## Current continuation status - 2026-11-25
+## Previous continuation status - 2026-11-25
 
 Latest requested change: automatic fallback from an absent saved headset to the Windows input, restoration of that preference on the next recording after reconnect, visible input names, refreshed Preferences metadata and Ctrl+Space as the two-key default are implemented. The owner's active shortcut was updated with other preferences preserved. Nine Rust tests, strict Clippy, 47 Python tests, venv pip check and frontend build passed. Release bundling, isolated install/offline-worker/uninstall checks and live native startup passed. Ctrl+Space registered at startup and appeared in the live shortcut display and Preferences. The saved headset was actually unlisted in the live device metadata, and the new fallback explanation was visible; no capture was started to test its physical fallback. The app was left ready for the owner with its microphone off. No physical audio capture or unplug/replug test was activated by automation; those remain separate owner-guided checks.
 

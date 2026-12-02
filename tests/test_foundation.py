@@ -82,6 +82,27 @@ def test_exact_silence_skips_decoder(tmp_path):
     assert engine.transcribe(wav(tmp_path / "silence.wav", silent=True))["text"] == ""
 
 
+@pytest.mark.parametrize("language,decoder_language", [
+    (None, None), ("en", "en"), ("hi", "hi"), ("hinglish", "hi"),
+])
+def test_language_modes_preserve_task_and_supply_only_fixed_script_hint(language, decoder_language):
+    calls = []
+
+    def decode(samples, **options):
+        calls.append(options)
+        return iter([SimpleNamespace(text=" recognized")]), SimpleNamespace(language="hi")
+
+    engine = object.__new__(asr.Transcriber)
+    engine.model = SimpleNamespace(transcribe=decode)
+    result = engine.transcribe_samples(np.ones(1600, dtype=np.float32), language,
+                                       vad=True, hotwords="SONIQ")
+    assert result["text"] == "recognized"
+    assert result["language"] == "hi"
+    assert calls == [dict(language=decoder_language, beam_size=5, vad_filter=True,
+                          task="transcribe", hotwords="SONIQ",
+                          initial_prompt=asr.SCRIPT_HINTS.get(language))]
+
+
 def test_normalization_preserves_hindi():
     assert evaluation.normalize("  HELLO, दुनिया! ") == "hello दुनिया"
     assert evaluation.normalize("हिंदी") == "हिंदी"
@@ -115,6 +136,33 @@ def test_manifest_relative_paths_and_empty_reference(tmp_path):
     manifest = tmp_path / "examples.jsonl"
     manifest.write_text(json.dumps(dict(audio="a.wav", reference="")), encoding="utf-8")
     assert evaluation.read_manifest(manifest)[0]["audio"] == (tmp_path / "a.wav").resolve()
+
+
+def test_summary_evaluation_omits_text_and_paths_and_forwards_vad(monkeypatch):
+    calls = []
+
+    class Engine:
+        load_seconds = 0.1
+
+        def __init__(self, *args):
+            pass
+
+        def transcribe(self, path, language, beam_size, vad):
+            calls.append((language, beam_size, vad))
+            return dict(audio=str(path), text="private words", audio_seconds=2,
+                        inference_seconds=0.5)
+
+    monkeypatch.setattr(evaluation, "Transcriber", Engine)
+    report = evaluation.evaluate([dict(audio=Path("private.wav"), reference="private words")],
+                                 "small", language="hinglish", vad=True, summary_only=True)
+    serialized = json.dumps(report)
+    assert "samples" not in report
+    assert "private words" not in serialized and "private.wav" not in serialized
+    assert report["wer"] == report["cer"] == 0
+    assert report["clips"] == 1 and report["reference_words"] == 2
+    assert report["audio_seconds"] == 2
+    assert report["initial_prompt"] == asr.SCRIPT_HINTS["hinglish"]
+    assert calls == [("hinglish", 5, True)]
 
 
 @pytest.mark.parametrize("line", ["", "{", "[]", '{"audio": "missing.wav", "reference": "hello"}',
@@ -180,6 +228,16 @@ def test_invalid_duration(tmp_path, seconds):
 def test_cli_missing_audio(capsys):
     assert main(["transcribe", "missing.wav"]) == 1
     assert "does not exist" in capsys.readouterr().err
+
+
+def test_cli_refuses_existing_report_before_evaluating(tmp_path, monkeypatch, capsys):
+    report = tmp_path / "report.json"
+    report.write_text("keep", encoding="utf-8")
+    monkeypatch.setattr("soniq.cli.read_manifest", lambda path: pytest.fail("Ran before refusing"))
+    assert main(["evaluate", "unused.jsonl", "--report", str(report)]) == 1
+    assert main(["experiment", "unused.jsonl", "--report", str(report)]) == 1
+    assert "overwrite report" in capsys.readouterr().err
+    assert report.read_text(encoding="utf-8") == "keep"
 
 
 def test_cli_missing_mic(monkeypatch, capsys):

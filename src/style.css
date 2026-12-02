@@ -7,7 +7,7 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   --ink: #293b59;
-  --muted: #63718a;
+  --muted: #4f607a;
   --blue: #405c8c;
   --line: #ffffffb8;
   --glass: linear-gradient(140deg, #ffffffb8, #f2f6fa88);
@@ -90,13 +90,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 .brand-mark svg {
   transform: rotate(9deg);
-}
-
-.workspace-label {
-  font-size: 9px;
-  letter-spacing: 1.5px;
-  color: var(--muted);
-  margin: 0 10px 14px;
 }
 
 nav {
@@ -240,16 +233,6 @@ h1 {
   font-size: 12px;
   color: #596c86;
   margin: 0;
-}
-
-.outline-pill {
-  font-size: 10px;
-  color: #4d6485;
-  padding: 8px 12px;
-  border: 1px solid #ffffffd1;
-  border-radius: 20px;
-  white-space: nowrap;
-  background: #ffffff50;
 }
 
 .dictation-grid {
@@ -418,35 +401,12 @@ kbd {
   animation: arrive .7s .08s ease-out both;
 }
 
-.session-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.setup-symbol {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  background: #fff9;
-  border: 1px solid white;
-  border-radius: 50%;
-  color: #526f9c;
-}
-
 .session-panel h2 {
   font-size: 25px;
   letter-spacing: -1px;
   font-weight: 450;
   line-height: 1.3;
   margin: 22px 0 12px;
-}
-
-.session-panel > p {
-  font-size: 11px;
-  color: var(--muted);
-  line-height: 1.8;
 }
 
 .setup-list {
@@ -492,11 +452,6 @@ kbd {
   transform: perspective(700px) rotateY(-4deg);
 }
 
-.local-card > span {
-  font-size: 25px;
-  line-height: 1;
-}
-
 .local-card strong {
   font-size: 11px;
   font-weight: 500;
@@ -508,7 +463,10 @@ kbd {
   line-height: 1.8;
   margin-top: 7px;
   color: #f1f5fc;
+  overflow-wrap: anywhere;
 }
+
+.local-card svg { flex-shrink: 0; }
 
 .transcript-card {
   grid-column: 1;
@@ -602,6 +560,25 @@ kbd {
   padding: 13px 22px;
   color: #62738d;
   font-size: 9px;
+}
+
+.metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0 22px 14px;
+  list-style: none;
+}
+
+.metrics li {
+  border: 1px solid #ffffffb8;
+  border-radius: 999px;
+  background: #ffffff70;
+  padding: 4px 9px;
+  color: #40587d;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
 }
 
 .privacy-note {
@@ -950,9 +927,6 @@ select, input:not([type="checkbox"]), .vocabulary-label textarea {
   .session-panel h2 {
     font-size: 23px;
   }
-  .outline-pill {
-    display: none;
-  }
 }
 
 @media (max-width: 800px) {
@@ -979,19 +953,12 @@ select, input:not([type="checkbox"]), .vocabulary-label textarea {
   .nav-arrow {
     display: none;
   }
-  .workspace-label {
-    font-size: 8px;
-    letter-spacing: 1px;
-  }
   .dictation-grid {
     grid-template-columns: minmax(0, 1fr);
   }
   .session-panel {
     grid-column: 1;
     grid-row: 3;
-  }
-  .session-panel h2 br, .session-panel > p br {
-    display: none;
   }
   .setup-list {
     display: grid;
@@ -1027,7 +994,7 @@ select, input:not([type="checkbox"]), .vocabulary-label textarea {
   .brand {
     margin: 0;
   }
-  .workspace-label, .sidebar-bottom, .nav-arrow {
+  .sidebar-bottom, .nav-arrow {
     display: none;
   }
   nav {

@@ -3,8 +3,11 @@
 import re
 
 
+MODES = ("verbatim", "clean", "paragraphs")
+
+
 def clean_text(text: str, mode="verbatim", remove_fillers=False) -> str:
-    if mode not in ("verbatim", "clean", "paragraphs"):
+    if mode not in MODES:
         raise ValueError("Unknown writing mode.")
     if mode == "verbatim":
         return text

@@ -20,7 +20,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            model: "base".into(),
+            model: "small".into(),
             compute_type: "int8".into(),
             language: "auto".into(),
             microphone: String::new(),
@@ -36,10 +36,15 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// The worker receives no language when Whisper should detect it.
+    pub fn requested_language(&self) -> Option<&str> {
+        (self.language != "auto").then_some(self.language.as_str())
+    }
+
     pub fn validate(&self) -> Result<(), String> {
         if !["tiny", "base", "small"].contains(&self.model.as_str())
             || !["int8", "float32"].contains(&self.compute_type.as_str())
-            || !["auto", "en", "hi"].contains(&self.language.as_str())
+            || !["auto", "en", "hi", "hinglish"].contains(&self.language.as_str())
             || !["verbatim", "clean", "paragraphs"].contains(&self.mode.as_str())
         {
             return Err("Invalid model, precision, language or writing mode.".into());
@@ -114,6 +119,13 @@ mod tests {
         settings.model = "unknown".into();
         assert!(settings.save(&path).is_err());
         assert_eq!(Settings::read(&path).unwrap().model, "tiny");
+    }
+    #[test]
+    fn automatic_language_is_omitted_and_explicit_modes_are_forwarded() {
+        let mut settings = Settings::default();
+        assert_eq!(settings.requested_language(), None);
+        settings.language = "hinglish".into();
+        assert_eq!(settings.requested_language(), Some("hinglish"));
     }
     #[test]
     fn corrupt_settings_are_reported() {

@@ -15,6 +15,12 @@ type Settings = {
   live_preview: boolean;
   terminology: string;
 };
+const languages: Record<string, string> = {
+  auto: "Auto-detect",
+  en: "English",
+  hi: "Hindi",
+  hinglish: "Hinglish",
+};
 type View = {
   phase: "loading" | "ready" | "recording" | "transcribing" | "error";
   message: string;
@@ -23,9 +29,28 @@ type View = {
   partial: string;
   seconds: number;
   inference_seconds: number | null;
+  latency_seconds: number | null;
   model_load_seconds: number | null;
   inserted: boolean;
 };
+
+// Measured by the engine for this transcript; nothing is estimated here.
+function transcriptMetrics(view: View, text: string): string[] {
+  if (view.inference_seconds === null) return [];
+  const words = text.split(/\s+/).filter(Boolean).length;
+  return [
+    `${view.seconds.toFixed(1)} s audio`,
+    view.latency_seconds === null
+      ? null
+      : `ready ${view.latency_seconds.toFixed(1)} s after stop`,
+    `${view.inference_seconds.toFixed(2)} s recognition`,
+    view.inference_seconds > 0
+      ? `${(view.seconds / view.inference_seconds).toFixed(1)}× real time`
+      : null,
+    `${words} ${words === 1 ? "word" : "words"}`,
+  ].filter((item): item is string => item !== null);
+}
+
 const initialView: View = {
   phase: "loading",
   message: "Connecting to the local speech engine…",
@@ -34,6 +59,7 @@ const initialView: View = {
   partial: "",
   seconds: 0,
   inference_seconds: null,
+  latency_seconds: null,
   model_load_seconds: null,
   inserted: false,
 };
@@ -103,7 +129,7 @@ function Mic({ size = 22 }: { size?: number }) {
 }
 
 export function Indicator() {
-  const { view } = useEngine();
+  const { view, error, setError } = useEngine();
   return (
     <div className="indicator" role="status">
       <span
@@ -114,15 +140,18 @@ export function Indicator() {
           {view.phase === "recording" ? "Listening" : "Transcribing locally"}
         </strong>
         <small>
-          {view.phase === "recording"
-            ? `${view.seconds.toFixed(0)}s · Release shortcut to finish`
-            : "Your audio stays on this device"}
+          {error ||
+            (view.phase === "recording"
+              ? `${view.seconds.toFixed(0)}s · Recording`
+              : "Your audio stays on this device")}
         </small>
       </div>
       <button
         className="icon-button"
         aria-label="Cancel dictation"
-        onClick={() => void invoke("cancel")}
+        onClick={() =>
+          void invoke("cancel").catch((cause) => setError(String(cause)))
+        }
       >
         ×
       </button>
@@ -131,8 +160,10 @@ export function Indicator() {
 }
 
 export function App() {
-  const { view, settings, setSettings, error, setError } = useEngine();
+  const { view, settings: saved, setSettings, error, setError } = useEngine();
   const [page, setPage] = useState<"dictation" | "settings">("dictation");
+  const [draft, setDraft] = useState<Settings | null>(null);
+  const settings = page === "settings" ? draft ?? saved : saved;
   const [devices, setDevices] = useState<string[]>([]);
   const [original, setOriginal] = useState(false);
   const [notice, setNotice] = useState("");
@@ -195,6 +226,8 @@ export function App() {
     setNotice("");
     try {
       await invoke("save_settings", { settings });
+      setSettings(settings);
+      setDraft(null);
       setNotice("Preferences saved on this device.");
     } catch (cause) {
       setError(String(cause));
@@ -203,12 +236,11 @@ export function App() {
     }
   }
   function setting<K extends keyof Settings>(key: K, value: Settings[K]) {
-    setSettings((previous) =>
-      previous ? { ...previous, [key]: value } : previous,
-    );
+    if (settings) setDraft({ ...settings, [key]: value });
   }
   const transcript = original ? view.raw_text : view.text;
   const active = view.phase === "recording";
+  const metrics = active ? [] : transcriptMetrics(view, transcript);
 
   return (
     <div className={`app-shell phase-${view.phase}`}>
@@ -228,10 +260,10 @@ export function App() {
             SONIQ
           </span>
         </a>
-        <div className="workspace-label">YOUR WORKSPACE</div>
         <nav aria-label="Main navigation">
           <button
             className={page === "dictation" ? "nav-item selected" : "nav-item"}
+            aria-current={page === "dictation" ? "page" : undefined}
             onClick={() => setPage("dictation")}
           >
             <Mic size={18} />
@@ -239,6 +271,7 @@ export function App() {
           </button>
           <button
             className={page === "settings" ? "nav-item selected" : "nav-item"}
+            aria-current={page === "settings" ? "page" : undefined}
             onClick={() => setPage("settings")}
           >
             <span aria-hidden="true">⚙</span>Preferences
@@ -248,11 +281,9 @@ export function App() {
           <span className="privacy-glyph" aria-hidden="true">
             ◈
           </span>
-          <strong>Made to stay private.</strong>
+          <strong>Local speech engine</strong>
           <p>
-            Local recognition.
-            <br />
-            Your voice, on your device.
+            Audio is processed on this PC.
           </p>
           <span className="version">WINDOWS · v0.2.0</span>
         </div>
@@ -271,23 +302,13 @@ export function App() {
         <div className="content">
           <div className="page-heading">
             <div>
-              <div className="eyebrow">
-                {page === "dictation"
-                  ? "A LITTLE LESS TYPING"
-                  : "MAKE IT YOURS"}
-              </div>
-              <h1>
-                {page === "dictation"
-                  ? "Let your thoughts flow."
-                  : "Your voice. Your setup."}
-              </h1>
+              <h1>{page === "dictation" ? "Dictation studio" : "Preferences"}</h1>
               <p>
                 {page === "dictation"
-                  ? "Speak naturally. Turn your words into something useful."
-                  : "Simple controls for a quieter, more personal workflow."}
+                  ? "Click the microphone to dictate, then review your words below."
+                  : "Choose how this computer listens, transcribes and inserts text."}
               </p>
             </div>
-            <span className="outline-pill">Offline by default</span>
           </div>
           {error ? (
             <div className="alert error" role="alert">
@@ -400,17 +421,16 @@ export function App() {
                 </div>
               </section>
               <aside className="session-panel" aria-label="Current dictation setup">
-                <div className="session-title"><span className="eyebrow">YOUR SETUP</span><span className="setup-symbol" aria-hidden="true">↗</span></div>
-                <h2>A little space.<br />A clearer mind.</h2>
-                <p>One thought at a time.<br />Always on your device.</p>
+                <h2>Session settings</h2>
                 <dl className="setup-list">
                   <div><dt>Speech model</dt><dd>{settings?.model ?? "Connecting…"}</dd></div>
-                  <div><dt>Language</dt><dd>{settings ? settings.language === "en" ? "English" : settings.language === "hi" ? "Hindi · experimental" : "Auto · experimental" : "—"}</dd></div>
+                  <div><dt>Language</dt><dd>{settings ? languages[settings.language] : "—"}</dd></div>
                   <div><dt>Writing mode</dt><dd>{settings?.mode ?? "—"}</dd></div>
+                  <div><dt>Model load</dt><dd>{view.model_load_seconds === null ? "—" : `${view.model_load_seconds.toFixed(1)} s, once per session`}</dd></div>
                   <div><dt>Auto insertion</dt><dd>{settings ? settings.auto_insert ? "On" : "Off · manual copy" : "—"}</dd></div>
                 </dl>
                 <button className="button secondary setup-button" disabled={!settings} onClick={() => setPage("settings")}>Adjust preferences <span aria-hidden="true">↗</span></button>
-                <div className="local-card"><span aria-hidden="true">◇</span><div><strong>Your voice stays yours.</strong><small>No audio uploads.<br />No transcript history.</small></div></div>
+                <div className="local-card"><Mic size={22} /><div><strong>Preferred input</strong><small>{settings ? settings.microphone || "Windows default" : "Connecting…"}</small></div></div>
               </aside>
               <section
                 className="transcript-card"
@@ -471,12 +491,17 @@ export function App() {
                       ? "✓ Inserted into original field"
                       : "Preview first. Copy whenever you’re ready."}
                   </span>
-                  {view.inference_seconds !== null ? (
-                    <span>{view.inference_seconds.toFixed(2)}s inference</span>
-                  ) : (
+                  {metrics.length ? null : (
                     <span>Hindi / Hinglish · experimental</span>
                   )}
                 </div>
+                {metrics.length ? (
+                  <ul className="metrics" aria-label="Transcript measurements">
+                    {metrics.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                ) : null}
               </section>
               </div>
               <div className="privacy-note">
@@ -511,10 +536,14 @@ export function App() {
                     value={settings.language}
                     onChange={(e) => setting("language", e.target.value)}
                   >
-                    <option value="auto">Auto-detect / Hinglish</option>
-                    <option value="en">English</option>
-                    <option value="hi">Hindi</option>
+                    {Object.entries(languages).map(([code, label]) => (
+                      <option value={code} key={code}>{label}</option>
+                    ))}
                   </select>
+                  <small>{settings.language === "hinglish"
+                    ? "For mixed Hindi and English. Review script and English spellings."
+                    : settings.language === "hi" ? "Hindi in Devanagari. Review names and numbers."
+                    : "Select a language when you know what you’ll speak."}</small>
                 </label>
                 <label>
                   Microphone preference
@@ -651,12 +680,12 @@ export function App() {
               </label>
               <div className="settings-actions">
                 <button className="button" disabled={pending || busy}>
-                  Save preferences
+                  {draft ? "Save changes" : "Save preferences"}
                 </button>
                 <button
                   type="button"
                   className="button secondary"
-                  disabled={busy || pending}
+                  disabled={busy || pending || !!draft}
                   onClick={() => void action("reload", { download: true })}
                 >
                   Download saved model
