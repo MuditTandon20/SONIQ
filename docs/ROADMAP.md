@@ -1,5 +1,36 @@
 # Roadmap
 
+## Production readiness - 2026-12-06 (resume here)
+
+The owner chose:
+- a free, open-source release through the Microsoft Store;
+- security as the top priority;
+- better Hindi/Hinglish accuracy, with Roman-script Hinglish output and the goal of beating Wispr Flow on the same clips;
+- CPU by default, with optional GPU;
+- no spending, so ready-made open models only.
+
+The running cost is ₹0 a year.
+
+**Phase 1 (security) is done locally** on branch `production-readiness`. See [D17](DECISIONS.md) and [SECURITY](SECURITY.md).
+- Pinned, hash-verified models.
+- Worker loads only listed models.
+- Hash-locked Python packages.
+- pip/npm/cargo vulnerability audits and SHA-pinned actions in CI.
+- Hardened worker environment.
+- Yanked crate replaced.
+- No log file, by decision.
+
+The updated CI has not yet run remotely.
+
+Next:
+1. **Phase 2 (Hindi/Hinglish).** Build the evaluation set: licensed public Hindi plus consented Roman-Hinglish clips recorded by the owner. Then measure open CTranslate2-compatible candidates: large-v3-turbo, Oriserve Whisper-Hindi2Hinglish (Apache-2.0), and others once their licenses are checked. Multi-GB model downloads need the owner's go-ahead.
+2. **Phase 3 (Store).**
+   - Close the physical gates.
+   - MSIX packaging with `makeappx`; the Windows SDK and WACK are present, and Developer Mode is on.
+   - Privacy page.
+   - Licensing review.
+   - Clean-VM pass.
+
 ## Metrics and efficiency pass - 2026-12-02 (paused; resume here)
 
 Done: 15-run model matrix (English/Hindi/Hinglish × tiny/base/small × beam 5/1) and real-worker latency, published in [BENCHMARKS](BENCHMARKS.md) and the README. `scripts/summarize-benchmarks.py` (standard library) builds the table. Evaluation reports now include whole-process peak memory. The desktop shows per-dictation audio length, stop-to-transcript time, recognition time, real-time speed and word count, cleared on new sessions and cancellation. Investigated and rejected, with evidence: CPU thread tuning ([C18](CHALLENGES.md)) and decoder fallback changes ([C19](CHALLENGES.md)). `small` stays the default.

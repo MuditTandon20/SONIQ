@@ -66,7 +66,8 @@ Automated desktop checks on 2026-11-25 exercised the actual insertion code with 
 Close the running SONIQ desktop app before packaging, and wait for packaging to finish before launching the release executable.
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install -e '.[test,package]'
+.\.venv\Scripts\python.exe -m pip install --require-hashes -r requirements.lock
+.\.venv\Scripts\python.exe -m pip install --no-deps --no-build-isolation -e .
 npm run package
 ```
 
@@ -100,11 +101,12 @@ The helper invokes the production native field code and accepts only fixed fixtu
 ```powershell
 Set-Location .\SONIQ
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e '.[test]'
+.\.venv\Scripts\python.exe -m pip install --require-hashes -r requirements.lock
+.\.venv\Scripts\python.exe -m pip install --no-deps --no-build-isolation -e .
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Use Python 3.12 for the tested setup (minimum 3.11 for the patched model-cache lock library). Activation is unnecessary. The faster-whisper dependency uses native CTranslate2 and PyAV wheels. If Windows reports a missing runtime DLL, install Microsoft's supported Visual C++ x64 Redistributable. The CPU setup includes its audio decoder.
+`requirements.lock` holds the exact tested packages with their PyPI SHA-256 hashes, so pip refuses any substituted file. Its header explains how to regenerate it after testing new versions. Use Python 3.12 for the tested setup (minimum 3.11 for the patched model-cache lock library). Activation is unnecessary. The faster-whisper dependency uses native CTranslate2 and PyAV wheels. If Windows reports a missing runtime DLL, install Microsoft's supported Visual C++ x64 Redistributable. The CPU setup includes its audio decoder.
 
 ## Record and transcribe
 
@@ -120,7 +122,7 @@ Use Python 3.12 for the tested setup (minimum 3.11 for the patched model-cache l
 
 Recording waits for Enter, displays RECORDING, then stops after the requested duration (maximum 600 seconds). Ctrl+C discards partial capture. Existing output files are never overwritten. Windows must allow microphone access for desktop apps. Device indexes can change when hardware changes. A disconnected or busy microphone returns an error; input overflow discards the recording rather than silently accepting missing samples.
 
-`--download` permits the faster-whisper model downloader to fetch weights from identified Hugging Face repositories, such as [Systran/faster-whisper-base](https://huggingface.co/Systran/faster-whisper-base). It never uploads your audio. Downloads can be large; remove the flag once cached. A local converted model directory also works as `--model`. Use multilingual `tiny`, `base`, or `small` for Hindi; omit `--language` for detection or use `hi`. A preliminary licensed 20-clip Hindi test had high word error rates, including about 57.5% with small and VAD through the packaged worker. Hindi/Hinglish should be treated as experimental; reliable everyday quality has not been established. See CHALLENGES for the pinned subset and limitations. Review each model's license before redistribution.
+`--download` lets the faster-whisper downloader fetch one of the pinned models in `soniq/models.py`, such as [Systran/faster-whisper-base](https://huggingface.co/Systran/faster-whisper-base), at a fixed commit. Every file is checked against its pinned SHA-256 before each load; a changed or extra file is refused. Other model names are refused. It never uploads your audio. Downloads can be large; remove the flag once cached. For research, a local converted model directory that you name explicitly also works as `--model`; the desktop app never loads one. Use multilingual `tiny`, `base`, or `small` for Hindi; omit `--language` for detection or use `hi`. A preliminary licensed 20-clip Hindi test had high word error rates, including about 57.5% with small and VAD through the packaged worker. Hindi/Hinglish should be treated as experimental; reliable everyday quality has not been established. See CHALLENGES for the pinned subset and limitations. Review each model's license before redistribution.
 
 Transcription accepts multiple files and loads the model once per command. The default is multilingual base, CPU, int8, beam size 5. Use `--compute-type float32` or `--beam-size 1` for measured comparisons. WAV, FLAC and other formats supported by PyAV are decoded to mono 16 kHz. Exact digital silence returns an empty transcript; ambient noise can still produce hallucinations. Silero VAD runs only with `--vad`; the CLI applies no text cleanup.
 

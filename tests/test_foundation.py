@@ -7,7 +7,7 @@ import jiwer
 import numpy as np
 import pytest
 
-from soniq import audio, asr, evaluation
+from soniq import audio, asr, evaluation, models
 from soniq.cli import main
 
 
@@ -59,7 +59,7 @@ def test_model_reuse_and_lazy_segments(tmp_path, monkeypatch):
 
     monkeypatch.setattr("faster_whisper.WhisperModel", Model)
     (tmp_path / "tokenizer.json").write_text("{}")
-    monkeypatch.setattr("faster_whisper.utils.download_model", lambda *args, **kwargs: str(tmp_path))
+    monkeypatch.setattr(asr.models, "resolve", lambda *args: tmp_path)
     engine = asr.Transcriber()
     path = wav(tmp_path / "signal.wav")
     for _ in range(2):
@@ -74,6 +74,48 @@ def test_model_reuse_and_lazy_segments(tmp_path, monkeypatch):
 def test_incomplete_local_model_never_fetches_tokenizer(tmp_path):
     with pytest.raises(ValueError, match="tokenizer.json"):
         asr.Transcriber(str(tmp_path))
+
+
+def pinned_folder(tmp_path):
+    files = {"config.json": b"{}", "model.bin": b"weights", "tokenizer.json": b"{}"}
+    for name, content in files.items():
+        (tmp_path / name).write_bytes(content)
+    return {name: models.file_sha256(tmp_path / name) for name in files}
+
+
+def test_pinned_model_download_uses_fixed_revision_and_verifies(tmp_path, monkeypatch):
+    expected = pinned_folder(tmp_path)
+    calls = []
+
+    def download(repo, **options):
+        calls.append((repo, options))
+        return str(tmp_path)
+
+    monkeypatch.setattr("faster_whisper.utils.download_model", download)
+    monkeypatch.setitem(models.MODELS, "pinned", {"repo": "owner/pinned", "revision": "abc123",
+                                                   "license": "MIT", "files": expected})
+    assert models.resolve("pinned", download=False) == tmp_path
+    assert calls == [("owner/pinned", {"local_files_only": True, "revision": "abc123"})]
+
+
+@pytest.mark.parametrize("change", ["tamper", "extra", "missing"])
+def test_model_verification_refuses_changed_folders(tmp_path, change):
+    expected = pinned_folder(tmp_path)
+    if change == "tamper":
+        (tmp_path / "model.bin").write_bytes(b"replaced")
+    elif change == "extra":
+        (tmp_path / "preprocessor_config.json").write_text("{}")
+    else:
+        (tmp_path / "config.json").unlink()
+    with pytest.raises(RuntimeError, match="pinned"):
+        models.verify(tmp_path, expected)
+
+
+def test_unlisted_model_name_is_refused_without_download(monkeypatch):
+    monkeypatch.setattr("faster_whisper.utils.download_model",
+                        lambda *args, **kwargs: pytest.fail("Unexpected download"))
+    with pytest.raises(ValueError, match="Unknown model"):
+        asr.Transcriber("someone/unpinned-model", download=True)
 
 
 def test_exact_silence_skips_decoder(tmp_path):

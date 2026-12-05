@@ -1,6 +1,52 @@
 # Security verification
 
-This records source checks and local evidence on 2026-11-29. It is not a penetration test or certification of a public installer.
+This records source checks and local evidence from 2026-11-29 onward. It is not a penetration test or certification of a public installer.
+
+## Threat model (2026-12-06)
+
+Security is the top priority for release. SONIQ protects these assets against these threats.
+
+**Out of scope.** Malware already running as the same Windows user can replace the app, worker or settings, so SONIQ cannot defend against it.
+
+**Audio**
+- Threat: upload or leftover recordings.
+- Protection: there is no network path for audio. Recordings are temporary, per session, and deleted on completion or cancellation. Stale sessions are removed at startup.
+
+**Transcripts**
+- Threat: stored history, logs, or execution.
+- Protection: there is no history store and no log file ([D17](DECISIONS.md)). Text is rendered, never executed. A CLI report is saved only on an explicit `--report`.
+
+**Inserted text**
+- Threat: typing into the wrong field or a password field.
+- Protection: insertion is off by default. The field identity, focus and modifiers are rechecked, and password and read-only fields are refused.
+
+**Model files**
+- Threat: a changed upstream repository, a mirror, or a corrupted cache.
+- Protection: the commit is pinned and every file has a pinned SHA-256 in `soniq/models.py`. An exact file set is required, and the worker loads only listed names.
+
+**Python packages**
+- Threat: a substituted or vulnerable package.
+- Protection: the worker is built only from the hash-locked `requirements.lock`, and `pip-audit` runs in CI.
+
+**Rust and npm packages**
+- Threat: known vulnerabilities.
+- Protection: the existing `Cargo.lock` and `package-lock.json`, plus `cargo audit` and `npm audit --omit=dev` in CI.
+
+**CI**
+- Threat: a moved action tag or a leaked token.
+- Protection: actions are pinned to commit SHAs, the workflow has read-only `contents` permission, and checkout does not persist credentials.
+
+**Worker process**
+- Threat: an inherited environment redirecting imports or sending tokens.
+- Protection: Python path and startup variables are removed, user site-packages are disabled, HF telemetry is off, and no stored HF token is sent.
+
+**Worker protocol**
+- Threat: oversized or malformed commands.
+- Protection: 64 KiB frames and strict field types (below).
+
+**WebView**
+- Threat: remote content or script injection.
+- Protection: a bundled-only CSP with no remote origins, objects, frames or forms. The capability file grants only event listen/unlisten.
 
 ## Boundaries in the current code
 
@@ -8,11 +54,23 @@ This records source checks and local evidence on 2026-11-29. It is not a penetra
 - Desktop WAV files live in temporary session directories. A shared directory handle keeps the directory alive until the capture thread finishes writing; cancellation invalidates the session and clears its preview. In-flight recognition restarts the worker. Physical capture cancellation and recording-time shutdown require their own interactive evidence; unit tests cannot establish them.
 - `soniq/worker.py` reads at most 65,537 bytes at a time from binary stdin, rejects frames above 64 KiB and drains an oversized frame before reading the next command. Download/VAD/filler flags must be JSON booleans; language, hotwords and writing mode must be strings (mode from a fixed set), all checked before any audio is decoded. A model download requires both worker startup `--download` and an explicit load request. The frozen entry point uses the same parser.
 - `soniq/asr.py` requires a local tokenizer before constructing the model with `local_files_only=True`. Cached recognition has no audio-upload path. Model preparation is a separate, explicit operation.
+- `soniq/models.py` resolves a named model only at its pinned commit and verifies every file's SHA-256 on every load. The worker refuses paths, unpinned repositories and unlisted names before any download. Tests cover tampered, extra and missing files, the fixed revision, and unlisted names. A real offline worker loaded the cached `small` model and refused a folder path on 2026-12-06.
 - Production WebView policy permits bundled scripts and IPC, with objects, frames and form submissions disabled. Development policy additionally allows the configured local Vite endpoint. The capability file grants event listen/unlisten; native application commands still validate their own inputs. This does not sandbox a compromised local Python/native dependency.
 - Automatic insertion defaults off. Field identity, password/read-only status, focus, modifiers and session validity are checked by the native implementation. Windows cannot make checking focus and delivering input atomic. Cancellation does not retract characters already delivered.
 - Recognition output is rendered as text and is never executed. There is no transcript-history store. The explicit CLI `--report` option can save sample text; `evaluate --summary-only` omits sample paths, references and hypotheses from its output and report.
 
 ## Observed checks
+
+### 2026-12-06 (local, before any remote CI run)
+
+- **Python.** 70 tests and venv pip check passed. A fresh venv built only from `requirements.lock` with `--require-hashes` passed pip check and all 70 tests. `pip-audit 2.10.1` found no known vulnerabilities in the lock.
+- **npm.** `npm audit --omit=dev` found 0 vulnerabilities.
+- **Rust.** `cargo-audit 0.23.0` scanned 467 crates and found no vulnerabilities.
+  - A yanked `pin-project-lite` 0.2.17 was updated to 0.2.19.
+  - Four informational warnings remain: chrono, proc-macro-error and safemem are unmaintained, and glib is unsound. glib belongs to Tauri's Linux GTK stack and is not built for Windows.
+  - Ten Rust tests, strict Clippy and rustfmt passed.
+- **Frozen worker.** The rebuilt worker loaded the cached `base` model offline in 1.10 s, including hash verification. With download permission granted, it still refused an unpinned `Systran/faster-whisper-large-v3` request.
+- **Not yet observed.** The updated CI workflow has not yet run remotely.
 
 The 2026-12-02 source audit ([CHALLENGES C17](CHALLENGES.md)) re-ran these checks after its fixes: 60 Python tests, ten Rust tests, strict Clippy, frontend build and `npm audit --omit=dev` (zero findings) passed. The paragraphs below record the 2026-11-29 state.
 

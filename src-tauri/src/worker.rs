@@ -41,7 +41,20 @@ impl Worker {
         if download {
             command.arg("--download");
         }
+        // Inherited Python variables could redirect imports; Hugging Face variables
+        // would otherwise send usage telemetry or a stored personal token with downloads.
+        for variable in [
+            "PYTHONPATH",
+            "PYTHONHOME",
+            "PYTHONSTARTUP",
+            "PYTHONUSERBASE",
+        ] {
+            command.env_remove(variable);
+        }
         command
+            .env("PYTHONNOUSERSITE", "1")
+            .env("HF_HUB_DISABLE_TELEMETRY", "1")
+            .env("HF_HUB_DISABLE_IMPLICIT_TOKEN", "1")
             .creation_flags(0x08000000)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
