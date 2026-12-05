@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 
 from .asr import Transcriber
+from .models import MODELS
 from .text import MODES, clean_text
 
 
@@ -51,7 +52,8 @@ def serve(source, destination, *, allow_download=False):
                 download = flag(request, "download")
                 if download and not allow_download:
                     raise ValueError("Start the worker with --download to fetch weights.")
-                if not isinstance(model, str) or compute not in ("int8", "float32"):
+                # Only pinned, hash-verified models: never a path or an arbitrary repository.
+                if model not in MODELS or compute not in ("int8", "float32"):
                     raise ValueError("Invalid model configuration.")
                 key = (model, compute)
                 if key != configuration:

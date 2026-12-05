@@ -67,6 +67,16 @@ def test_unknown_cleanup_mode_rejected():
         clean_text("hello", "unknown")
 
 
+@pytest.mark.parametrize("model", ["C:/Users/Public/model", "someone/unpinned", "large-v3", 7])
+def test_worker_loads_only_pinned_model_names(monkeypatch, model):
+    monkeypatch.setattr(worker, "Transcriber", lambda *args: pytest.fail("Unexpected model load"))
+    output = StringIO()
+    worker.serve(StringIO(json.dumps({"id": 9, "command": "load", "model": model}) + "\n"), output)
+    assert json.loads(output.getvalue()) == {
+        "event": "error", "id": 9, "message": "Invalid model configuration."
+    }
+
+
 def test_worker_rejects_nonboolean_download_before_loading(monkeypatch):
     monkeypatch.setattr(worker, "Transcriber", lambda *args: pytest.fail("Unexpected model load"))
     output = StringIO()

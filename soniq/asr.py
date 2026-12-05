@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import models
 from .audio import load_audio
 
 
@@ -18,16 +19,13 @@ SCRIPT_HINTS = {
 class Transcriber:
     def __init__(self, model="base", compute_type="int8", download=False):
         from faster_whisper import WhisperModel
-        from faster_whisper.utils import download_model
 
         started = perf_counter()
         model_path = Path(model)
+        # A named model must be in the pinned manifest. A local folder is an explicit
+        # CLI research choice by the person running it; the desktop worker refuses it.
         if not model_path.is_dir():
-            try:
-                model_path = Path(download_model(model, local_files_only=not download))
-            except Exception as exc:
-                raise RuntimeError(f"Cannot load model {model!r}. Use --download once to fetch "
-                                   f"trusted weights, or supply a complete local directory: {exc}") from exc
+            model_path = models.resolve(model, download)
         # Upstream otherwise falls back to downloading a tokenizer even for a
         # local model. Require complete weights to keep offline mode offline.
         if not (model_path / "tokenizer.json").is_file():

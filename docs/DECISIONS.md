@@ -1,5 +1,26 @@
 # Decisions
 
+## D17 - Security-first production baseline (2026-12-06)
+
+The owner made security the top priority for a free Microsoft Store release, with no money to be spent.
+
+**Pinned models.** `soniq/models.py` is the only list of named models. Each entry fixes a Hugging Face commit, a license, and the SHA-256 of every file. `resolve` asks faster-whisper's existing downloader for that commit, and only for an explicit download. It then requires the folder to contain exactly those files, each with the pinned hash, before CTranslate2 sees it. The model.bin hashes match the Hub's published LFS SHA-256 at those commits. The smaller files were hashed from the cached copies; their sizes match the Hub.
+
+The desktop worker accepts only these names, never a path or another repository. The CLI still accepts a local folder that the person names explicitly, for research. Hashing `small` (about 484 MB) added roughly half a second, giving a 1.7 s offline load in one measurement. Checking on every load avoids a tamperable verification stamp. No dependency was added; `hashlib` is standard library.
+
+**Hash-locked Python packages.** `requirements.lock` pins the exact tested 39-package set with PyPI SHA-256 hashes. CI and the installer workflow install it with `--require-hashes`, then install SONIQ itself with `--no-deps --no-build-isolation`, so no unhashed package enters the worker. The lock was produced with `uv pip compile` from `pip freeze` of the tested venv, so versions are unchanged. `uv` remains a development tool only. A fresh venv built from the lock passed pip check and the full test suite.
+
+**Vulnerability audits in CI.** CI now fails on known vulnerabilities:
+- `pip-audit` scans the lock;
+- `npm audit --omit=dev` scans the runtime JavaScript packages;
+- `cargo audit` scans `Cargo.lock`.
+
+These are CI tools, not application dependencies. Unmaintained-crate warnings are reported but do not fail the build; they stay listed in [SECURITY](SECURITY.md). GitHub Actions are pinned to commit SHAs, and checkout no longer keeps the token.
+
+**Worker environment.** The worker no longer inherits `PYTHONPATH`, `PYTHONHOME`, `PYTHONSTARTUP` or `PYTHONUSERBASE`, and user site-packages are disabled. Hugging Face telemetry is disabled, and an HF token stored on the machine is not sent with model downloads. A redirected `HF_ENDPOINT` can still make a download fail, but it cannot change what loads, because of the pinned hashes.
+
+**No diagnostic log file.** The plan proposed a rotating local log. It was not added: every failure already appears in the app, and a persisted log would be a new store where transcript text or paths could leak. Reconsider only if a real support case cannot be diagnosed from the on-screen message.
+
 ## D16 - Audit fixes stay inside existing boundaries (2026-12-02)
 
 The source audit in [CHALLENGES C17](CHALLENGES.md) fixed defects without new dependencies, layers or abstractions. Validation moved to the worker's existing request boundary; the CLI reuses one non-overwriting report writer; the runtime lock is released around one disk write. The phase field stays a string shared with React rather than becoming a new enum, because that would widen the change without fixing an observed defect. The `windows` crate lost one unused feature. Stringly-typed phases and the hand-built JSON requests remain candidates for a typed protocol only if they cause a real bug.
