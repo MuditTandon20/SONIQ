@@ -1,6 +1,10 @@
 # Roadmap
 
-## Production readiness - 2026-12-06 (resume here)
+## Production readiness - 2026-12-06 (paused; resume here)
+
+**Paused by the owner on 2026-12-06** after the Phase 1 commit `c88879c` on branch `production-readiness`. Nothing is pushed. Phase 2 has not started: no model or dataset downloads were made, and no microphone was used. When the owner says to continue:
+1. Ask again for the go-ahead on the Phase 2 downloads (about 6–8 GB), or start Phase 3 first if the owner prefers.
+2. Do not redo Phase 1.
 
 The owner chose:
 - a free, open-source release through the Microsoft Store;
