@@ -7,7 +7,7 @@ import unicodedata
 import jiwer
 import numpy as np
 
-from .asr import SCRIPT_HINTS, Transcriber
+from .asr import Transcriber
 
 
 def normalize(text: str) -> str:
@@ -54,7 +54,7 @@ def evaluate(entries, model, compute_type="int8", language=None, repeats=1,
     times = [row["inference_seconds"] for row in rows]
     return {"model": model, "device": "cpu", "compute_type": compute_type,
             "beam_size": beam_size, "language": language, "repeats": repeats, "vad": vad,
-            "initial_prompt": SCRIPT_HINTS.get(language),
+            "initial_prompt": engine.decode_options(language)[1],
             "clips": len(entries), "reference_words": sum(len(ref.split()) for ref in references),
             "audio_seconds": sum(row["audio_seconds"] for row in rows),
             "model_load_seconds": engine.load_seconds,

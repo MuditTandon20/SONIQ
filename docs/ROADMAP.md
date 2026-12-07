@@ -20,7 +20,7 @@ Done, measured on the existing 20-clip public sets (details in [BENCHMARKS](BENC
 Whisper small and turbo write Devanagari in `hinglish` mode, or translate into English in `en` mode, so they do not produce Roman Hinglish. This is one speaker and 12 clips; see [BENCHMARKS](BENCHMARKS.md).
 
 Next:
-1. Decide with the owner whether to add an optional Roman-Hinglish mode backed by Swift (fast, small) or Prime (more accurate, 3.2 GiB RAM, about real time). Before pinning either: hash-pin it like the existing models, check its licence, and test it through the worker and desktop app. Compare against Wispr Flow if the owner provides its output for the same 12 clips.
+1. The owner chose Prime, and it is now pinned as the optional `hinglish-prime` model ([D19](DECISIONS.md)). The source worker loaded it offline and transcribed an owner clip. Still to do: an owner-guided desktop dictation check, then a rebuild of the frozen worker and installer. Compare against Wispr Flow if the owner provides its output for the same 12 clips.
 2. Re-measure turbo speed with more free RAM before deciding whether to pin it as an optional desktop model for Devanagari Hindi.
 3. Phase 3 (Store) as below.
 

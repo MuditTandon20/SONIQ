@@ -47,6 +47,24 @@ MODELS = {
             "vocabulary.txt": _WHISPER_VOCABULARY,
         },
     },
+    # Oriserve/Whisper-Hindi2Hinglish-Prime (Apache-2.0, fine-tuned from
+    # openai/whisper-large-v3) in a community CTranslate2 float16 conversion.
+    # Its model.bin is byte-identical to SONIQ's own conversion of Oriserve
+    # commit 4edf7b8291f950e3ac4f32bdacb38c46800e77dc; see DECISIONS D19.
+    # It writes Roman-script Hinglish and is always decoded as English.
+    "hinglish-prime": {
+        "repo": "itsskofficial/livewhisper-hinglish-prime",
+        "revision": "94860dfb53802b9446646e95b0bdd0f3289b0fd6",
+        "license": "Apache-2.0",
+        "language": "en",
+        "files": {
+            "config.json": "2298e85d9c145d4b0b4c3a7a30e78f834736038e0bfb0a91d2f7517a7ae1e770",
+            "model.bin": "ba81ffad219b65e15c64ea13c0bc0e05af9f92239fbe7c87f360bae6afc27a23",
+            "preprocessor_config.json": "7115dbee2f5e34ad0507854a7a77f9116e6e2620c0efd226914bb63cc2055b50",
+            "tokenizer.json": "5c1bf30c9e716e1477bedef846b01be0013daecb89e9e3ef7ab89b23c178df1b",
+            "vocabulary.json": "697ee5a65726e46b4d294d1a243d98e1878f5d81caba17891b1c5ebab7a912a9",
+        },
+    },
 }
 
 

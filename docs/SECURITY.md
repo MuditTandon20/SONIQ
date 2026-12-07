@@ -22,7 +22,7 @@ Security is the top priority for release. SONIQ protects these assets against th
 
 **Model files**
 - Threat: a changed upstream repository, a mirror, or a corrupted cache.
-- Protection: the commit is pinned and every file has a pinned SHA-256 in `soniq/models.py`. An exact file set is required, and the worker loads only listed names.
+- Protection: the commit is pinned and every file has a pinned SHA-256 in `soniq/models.py`. An exact file set is required, and the worker loads only listed names. `hinglish-prime` comes from a community account rather than the model author. Its weights were accepted only because they are byte-identical to SONIQ's own conversion of the author's pinned commit ([D19](DECISIONS.md)).
 
 **Python packages**
 - Threat: a substituted or vulnerable package.

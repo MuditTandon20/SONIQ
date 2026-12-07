@@ -1,5 +1,33 @@
 # Decisions
 
+## D19 - Hinglish Prime becomes an optional pinned model (2026-12-08)
+
+After the owner-clip comparison in D18, the owner chose Prime for accuracy over Swift for speed.
+
+**Where users get it.** The app downloads only CTranslate2 folders from pinned Hugging Face commits. Oriserve publishes Prime only as Transformers weights. Converting them on each user's machine would need PyTorch and Transformers inside the app. Hosting our own conversion would mean a new public account and repository.
+
+Instead, SONIQ pins a community conversion: `itsskofficial/livewhisper-hinglish-prime` at commit `94860dfb53802b9446646e95b0bdd0f3289b0fd6`, licence Apache-2.0, listing the Oriserve model as its base. It was not trusted on its word:
+- Its `model.bin` LFS SHA-256 (`ba81ffad…7a23`, 3,087,284,237 bytes) matches, byte for byte, the file SONIQ converted itself from Oriserve commit `4edf7b8` (D18).
+- `config.json`, `tokenizer.json` and `vocabulary.json` also have identical hashes.
+- `preprocessor_config.json` differs only by `"dither": 0.0`. faster-whisper 1.2.1 drops keys that its feature extractor does not accept, so that key is not used.
+
+Every file is pinned by SHA-256 in `soniq/models.py`. If the repository changes or disappears, the app refuses the files or fails to download them; it never loads something else.
+
+**How it decodes.** Its model card says to decode Prime as English, and it writes Roman script. The model entry fixes `language: "en"`, and `Transcriber.decode_options` then ignores the language setting and the Devanagari script hints. The desktop shows a note saying so.
+
+**Costs, measured on this 11.7 GB laptop with other applications open:**
+- 3.1 GB download.
+- 3.2 GiB peak RAM.
+- RTF 0.965 across the 12 owner clips; the first clip after loading took 3.6× its length.
+- A 35.8 s load, which includes hashing the 3 GB file on every load as the existing models do.
+
+It is an option, not the default; `small` stays the default.
+
+**Not done yet:**
+- An owner-guided dictation check in the desktop app.
+- A rebuilt frozen worker and installer.
+- A clean-machine download through the app.
+
 ## D18 - Phase 2 candidates stay outside the app until measured (2026-12-08)
 
 The owner approved the full Phase 2 download set and chose D: for it, because C: had little free space. Everything sits in `D:\SONIQ-models`, outside the repository, so no weights can be committed:
@@ -21,7 +49,7 @@ Each was fetched with `huggingface_hub.snapshot_download` at the exact commit.
 - Swift scored 38.99% WER, about five times faster than real time, using 323 MiB.
 - Whisper small and turbo did not produce Roman script.
 
-Nothing is pinned yet. Choosing between Swift and Prime, or offering both, is the owner's call. Either one still needs hash pinning, a licence check, and worker and desktop testing before it can ship.
+The owner then chose Prime; see D19.
 
 ## D17 - Security-first production baseline (2026-12-06)
 

@@ -145,6 +145,37 @@ def test_language_modes_preserve_task_and_supply_only_fixed_script_hint(language
                           initial_prompt=asr.SCRIPT_HINTS.get(language))]
 
 
+@pytest.mark.parametrize("language", [None, "en", "hi", "hinglish"])
+def test_fixed_language_model_ignores_requested_mode_and_script_hint(language):
+    calls = []
+
+    def decode(samples, **options):
+        calls.append(options)
+        return iter([SimpleNamespace(text=" kal meeting hai")]), SimpleNamespace(language="en")
+
+    engine = object.__new__(asr.Transcriber)
+    engine.fixed_language = "en"
+    engine.model = SimpleNamespace(transcribe=decode)
+    assert engine.transcribe_samples(np.ones(1600, dtype=np.float32), language)["text"] ==         "kal meeting hai"
+    assert calls[0]["language"] == "en" and calls[0]["initial_prompt"] is None
+
+
+@pytest.mark.parametrize("name,fixed", [("small", None), ("hinglish-prime", "en")])
+def test_pinned_model_sets_its_fixed_decode_language(tmp_path, monkeypatch, name, fixed):
+    monkeypatch.setattr("faster_whisper.WhisperModel", lambda *args, **kwargs: SimpleNamespace())
+    (tmp_path / "tokenizer.json").write_text("{}")
+    monkeypatch.setattr(asr.models, "resolve", lambda *args: tmp_path)
+    assert asr.Transcriber(name).fixed_language == fixed
+
+
+def test_every_pinned_model_fixes_commit_license_and_file_hashes():
+    for spec in models.MODELS.values():
+        assert len(spec["revision"]) == 40 and spec["license"]
+        assert spec["files"] and all(len(digest) == 64 and int(digest, 16) >= 0
+                                     for digest in spec["files"].values())
+        assert spec.get("language") in (None, "en", "hi")
+
+
 def test_normalization_preserves_hindi():
     assert evaluation.normalize("  HELLO, दुनिया! ") == "hello दुनिया"
     assert evaluation.normalize("हिंदी") == "हिंदी"
@@ -153,7 +184,7 @@ def test_normalization_preserves_hindi():
 def test_corpus_metrics_and_model_reuse(tmp_path, monkeypatch):
     created = []
 
-    class Engine:
+    class Engine(asr.Transcriber):
         load_seconds = 1.0
 
         def __init__(self, *args):
@@ -183,7 +214,7 @@ def test_manifest_relative_paths_and_empty_reference(tmp_path):
 def test_summary_evaluation_omits_text_and_paths_and_forwards_vad(monkeypatch):
     calls = []
 
-    class Engine:
+    class Engine(asr.Transcriber):
         load_seconds = 0.1
 
         def __init__(self, *args):
