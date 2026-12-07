@@ -127,7 +127,33 @@ Each row is one run. Fallback sampling makes repeated runs vary; earlier repeate
 - Prime followed the first clip closely, but repeated one word five times on the second clip.
 - Prime took 60.9 s and 79.5 s for 19.3 s and 27.6 s of audio (RTF about 3), plus 15.7 s to load. Two clips are only an indication.
 
-Roman-script accuracy needs Roman references; see the [roadmap](ROADMAP.md).
+### Owner Roman-Hinglish clips - 2026-12-08
+
+The owner recorded 12 consented sentences, written for this test, through the built-in laptop microphone. Each clip is 10 s, at 44.1 kHz mono, and the references total 159 words in Roman-script Hinglish. The first attempt was silent ([C22](CHALLENGES.md)). These clips were re-recorded and level-checked: peaks were 7475–12941, with no clipping. Audio, manifest and reports are ignored by Git under `recordings/owner-hinglish-20261208/` and `reports/phase2-20261208/owner-roman-*`.
+
+Settings were the same as above: CPU INT8, beam 5, VAD on, one model per process, run one after another. p95 is not reported because the evaluator requires at least 20 clips for it.
+
+| Model | Language mode | WER | CER | RTF | Median clip (s) | Load (s) | Peak RAM (MiB) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| small | hinglish (current app mode) | 101.89% | 82.18% | 0.925 | 9.69 | 1.85 | 708 |
+| small | en | 108.81% | 71.20% | 0.270 | 1.93 | 2.07 | 971 |
+| large-v3-turbo | en | 101.26% | 67.50% | 2.790 | 27.56 | 11.65 | 1883 |
+| Oriserve Hindi2Hinglish-Swift | en | 38.99% | 19.07% | 0.209 | 2.18 | 0.78 | 323 |
+| Oriserve Hindi2Hinglish-Prime | en | **22.64%** | **10.97%** | 0.965 | 9.35 | 12.65 | 3275 |
+
+Why Whisper scores above 100%:
+- In `hinglish` mode, small writes Devanagari. Its prompt and the `hi` language code produce that, so it shares almost no words with Roman references.
+- In `en` mode, small and turbo translate into English rather than transcribing. Two clips were checked by eye (printed only, not saved), and both models gave English sentences.
+
+Turbo was not run in `hinglish` mode here, since that mode writes Devanagari and could not be scored against Roman references.
+
+What these runs show:
+- Only the two Oriserve models produce Roman Hinglish.
+- Prime had the fewest errors. It ran at about real time on these 10 s clips (RTF 0.965), unlike the RTF of about 3 seen on the two longer public clips. It also used 3.2 GiB of RAM.
+- Swift ran about five times faster than real time, using a tenth of Prime's memory, with roughly 1.7 times Prime's WER.
+- Roman Hinglish has no fixed spelling (`hoon`/`hun`), so exact-word WER counts some acceptable variants as errors. CER is less sensitive to this. How much of the remaining error is spelling was not measured, because the reports omit text.
+
+Limits: one speaker, one microphone and 12 short sentences, each from a single run. Only about 1.9 GB of RAM was free during these runs, so speed is not an isolated measurement. A Wispr Flow comparison needs its output for the same 12 clips.
 
 ## Reproduce current settings
 

@@ -16,6 +16,13 @@ Each was fetched with `huggingface_hub.snapshot_download` at the exact commit.
 
 **Not pinned yet.** None of the candidates was added to `soniq/models.py`, so the desktop worker still cannot load them. The CLI loads them only as local folders that the person names. Turbo improved accuracy but was slower than real time on this laptop. The Oriserve models write the Roman-script Hinglish the owner wants, but they have no Roman reference set to be scored against. A candidate gets pinned, with per-file SHA-256 and a license notice, only after the owner-recorded Roman-Hinglish comparison shows a benefit at acceptable speed.
 
+**Update, same day:** that comparison now exists, on 12 owner clips ([BENCHMARKS](BENCHMARKS.md)).
+- Prime scored 22.64% WER at about real time, using 3.2 GiB of RAM.
+- Swift scored 38.99% WER, about five times faster than real time, using 323 MiB.
+- Whisper small and turbo did not produce Roman script.
+
+Nothing is pinned yet. Choosing between Swift and Prime, or offering both, is the owner's call. Either one still needs hash pinning, a licence check, and worker and desktop testing before it can ship.
+
 ## D17 - Security-first production baseline (2026-12-06)
 
 The owner made security the top priority for a free Microsoft Store release, with no money to be spent.
