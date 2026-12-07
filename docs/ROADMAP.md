@@ -1,6 +1,22 @@
 # Roadmap
 
-## Production readiness - 2026-12-06 (paused; resume here)
+## Phase 2 started - 2026-12-08 (resume here)
+
+The owner said to continue and approved the full Phase 2 download set, stored on D: outside the repository. The project itself moved from OneDrive to `D:\Projects\SONIQ`; the old copy was deleted after the D: copy passed its checks.
+
+Done, measured on the existing 20-clip public sets (details in [BENCHMARKS](BENCHMARKS.md), choices in [D18](DECISIONS.md), problems in [C21](CHALLENGES.md)):
+- `large-v3-turbo` roughly halved Hindi WER against `small` (29.60% vs 57.31%) and lowered Hinglish WER (59.65% vs 78.82%). On this 11.7 GB laptop it ran slower than real time (Hindi RTF 3.28), so it is not yet a desktop default.
+- Oriserve Hindi2Hinglish Swift and Prime were converted to CTranslate2. Both write Roman-script Hinglish. Swift is fast (RTF 0.233); Prime is slow (RTF about 3 on two clips) and looped once on a repeated word.
+- No microphone was used and no app code or pinned model list changed.
+
+Not established: Roman-script accuracy. The public Hinglish references are Devanagari plus English, so no WER is reported for the Oriserve models.
+
+Next:
+1. Record consented Roman-Hinglish clips with the owner, with Roman references the owner approves (explicit, visible microphone use). Then score Swift, Prime and turbo on the same clips, and Wispr Flow if the owner provides its output.
+2. Re-measure turbo speed with more free RAM before deciding whether to pin it as an optional desktop model.
+3. Phase 3 (Store) as below.
+
+## Production readiness - 2026-12-06 (paused; superseded above)
 
 **Paused by the owner on 2026-12-06** after the Phase 1 commit `c88879c` on branch `production-readiness`. Nothing is pushed. Phase 2 has not started: no model or dataset downloads were made, and no microphone was used. When the owner says to continue:
 1. Ask again for the go-ahead on the Phase 2 downloads (about 6–8 GB), or start Phase 3 first if the owner prefers.

@@ -1,5 +1,15 @@
 # Actual challenges and verification
 
+## C21 - Phase 2 models and an 11.7 GB laptop (2026-12-08)
+
+**Out of memory during a parallel run.** The first turbo Hindi evaluation failed with `mkl_malloc: failed to allocate memory`. It ran while the Prime download and the Swift conversion (which loads PyTorch) were also running, with other applications open. The same command, run alone afterwards, completed. Running these jobs at the same time on an 11.7 GB machine is the likely cause; it was not traced further. From then on, heavy jobs ran one at a time. The Hinglish turbo run that overlapped this period is kept for accuracy only.
+
+**Converter option missing.** `ct2-transformers-converter` in ctranslate2 4.9.1 rejected `--load_as_float16`, but its Python class `TransformersConverter` accepts `load_as_float16=True`. Prime (6.18 GB of float32 weights) was converted through that class with `low_cpu_mem_usage=True`, which finished in 271 s.
+
+**Speed.** Turbo and Prime were slower than real time on this CPU, while Swift ran about four times faster than real time; numbers are in [BENCHMARKS](BENCHMARKS.md). Turbo's slow Hindi run started with only 2.6 GB of RAM free, so it is not yet clear how much of that slowness came from memory pressure.
+
+**Repetition.** On one of two inspected Hinglish clips, Prime repeated a word five times in place of a name and a film title. This is a single observation, not a measured rate.
+
 ## C20 - Installer check failed on a byte-order mark (2026-12-02)
 
 Observed: after rebuilding, `scripts/check-installer.ps1` installed the app and verified notice hashes, then failed: the frozen worker did not return the expected offline missing-model error. A debug copy printed the actual reply: `Unexpected UTF-8 BOM (decode using utf-8-sig)`, with no request id.
