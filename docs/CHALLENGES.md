@@ -1,5 +1,15 @@
 # Actual challenges and verification
 
+## C22 - Twelve silent owner recordings: Windows input muted (2026-12-08)
+
+**Observed:** the owner recorded all 12 Roman-Hinglish sentences with `soniq record --device 1` (MME, built-in Realtek microphone array). Every clip had a peak sample of 1 out of 32767, so nothing was captured. The CLI raised no error: the stream opened and delivered zero-level samples.
+
+**Checked:** Windows microphone privacy was `Allow` (user, desktop apps and machine). Device 1 was the Windows default input, and the only active microphone endpoint. Reading the default capture endpoint's volume through Core Audio (no stream opened) showed `muted=True` at 28%.
+
+**Fix:** with the owner's approval, the endpoint was unmuted and set to 80%, then read back as `muted=False volume=80%`. The silent clips went to the Recycle Bin. The evaluation-only recording script (outside the repository) now prints each clip's peak and warns below 1000. The re-recorded clips peaked between 7475 and 12941, at about -30 dBFS RMS, with no clipping.
+
+**Lesson:** an open stream does not prove capture. Check the level before using a recording. The desktop app has no silence warning; that is a candidate improvement, not something added here.
+
 ## C21 - Phase 2 models and an 11.7 GB laptop (2026-12-08)
 
 **Out of memory during a parallel run.** The first turbo Hindi evaluation failed with `mkl_malloc: failed to allocate memory`. It ran while the Prime download and the Swift conversion (which loads PyTorch) were also running, with other applications open. The same command, run alone afterwards, completed. Running these jobs at the same time on an 11.7 GB machine is the likely cause; it was not traced further. From then on, heavy jobs ran one at a time. The Hinglish turbo run that overlapped this period is kept for accuracy only.

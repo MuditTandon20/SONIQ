@@ -7,13 +7,21 @@ The owner said to continue and approved the full Phase 2 download set, stored on
 Done, measured on the existing 20-clip public sets (details in [BENCHMARKS](BENCHMARKS.md), choices in [D18](DECISIONS.md), problems in [C21](CHALLENGES.md)):
 - `large-v3-turbo` roughly halved Hindi WER against `small` (29.60% vs 57.31%) and lowered Hinglish WER (59.65% vs 78.82%). On this 11.7 GB laptop it ran slower than real time (Hindi RTF 3.28), so it is not yet a desktop default.
 - Oriserve Hindi2Hinglish Swift and Prime were converted to CTranslate2. Both write Roman-script Hinglish. Swift is fast (RTF 0.233); Prime is slow (RTF about 3 on two clips) and looped once on a repeated word.
-- No microphone was used and no app code or pinned model list changed.
+- No app code or pinned model list changed. The microphone was used only for the owner recordings below, each started by the owner.
 
-Not established: Roman-script accuracy. The public Hinglish references are Devanagari plus English, so no WER is reported for the Oriserve models.
+- The owner recorded 12 Roman-Hinglish sentences through the laptop microphone; the first take was silent because Windows had the input muted ([C22](CHALLENGES.md)). The Roman-script results are below.
+
+| Model | WER | CER | RTF |
+| --- | ---: | ---: | ---: |
+| Prime | **22.64%** | **10.97%** | 0.965 |
+| Swift | 38.99% | 19.07% | 0.209 |
+| small and turbo | over 100% | 67–82% | |
+
+Whisper small and turbo write Devanagari in `hinglish` mode, or translate into English in `en` mode, so they do not produce Roman Hinglish. This is one speaker and 12 clips; see [BENCHMARKS](BENCHMARKS.md).
 
 Next:
-1. Record consented Roman-Hinglish clips with the owner, with Roman references the owner approves (explicit, visible microphone use). Then score Swift, Prime and turbo on the same clips, and Wispr Flow if the owner provides its output.
-2. Re-measure turbo speed with more free RAM before deciding whether to pin it as an optional desktop model.
+1. Decide with the owner whether to add an optional Roman-Hinglish mode backed by Swift (fast, small) or Prime (more accurate, 3.2 GiB RAM, about real time). Before pinning either: hash-pin it like the existing models, check its licence, and test it through the worker and desktop app. Compare against Wispr Flow if the owner provides its output for the same 12 clips.
+2. Re-measure turbo speed with more free RAM before deciding whether to pin it as an optional desktop model for Devanagari Hindi.
 3. Phase 3 (Store) as below.
 
 ## Production readiness - 2026-12-06 (paused; superseded above)
