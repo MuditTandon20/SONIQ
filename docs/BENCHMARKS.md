@@ -105,6 +105,30 @@ All 20 Hindi clips, `small`, beam 5, VAD, the three settings rotated per clip in
 
 Disabling fallback was 38% faster in total but added 2.66 WER points and left three repetitive transcripts, so the default stays. A separate comparison showed `condition_on_previous_text=False` did not help either (WER 55.79% vs 55.22%, slowest clip 78.4 s vs 51.4 s), because each clip fits in one 30-second window. Fallback samples randomly at temperatures above zero, which is why repeated Hindi runs of the default gave 55.22%, 57.31% and 57.87% WER. The Hinglish half of this check was stopped before it finished, so it has no result.
 
+## Phase 2 candidate models - 2026-12-08
+
+Same 20-clip sets, CPU INT8, beam 5, VAD on, one model per process, summary-only reports. The candidates were loaded as explicit local research folders through the CLI; the desktop worker cannot load them. Sources, commits and the conversion are in [D18](DECISIONS.md).
+
+| Set | Model | Language mode | WER | CER | RTF | Median clip (s) | p95 clip (s) | Load (s) | Peak RAM (MiB) |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Hindi | small (matrix row above) | hi | 57.31% | 25.07% | 1.063 | 6.17 | 50.49 | 2.28 | 1064 |
+| Hindi | large-v3-turbo | hi | **29.60%** | **9.00%** | 3.282 | 32.97 | 77.64 | 9.97 | 1883 |
+| Hinglish | small (matrix row above) | hinglish | 78.82% | 58.42% | 2.721 | 59.15 | 101.45 | 1.79 | 1131 |
+| Hinglish | large-v3-turbo | hinglish | **59.65%** | **49.25%** | 2.739* | 37.06* | 173.42* | 62.36* | 1883 |
+| Hinglish | Oriserve Hindi2Hinglish-Swift | en (as its model card says) | not scored | not scored | 0.233 | 5.67 | 8.60 | 0.61 | 330 |
+
+\* The turbo Hinglish run overlapped the Prime download and the Swift conversion; its timings are not usable, only its accuracy. The turbo Hindi row ran alone, but only 2.6 GB of the laptop's 11.7 GB RAM was free when it started, with other applications open, so its speed is also not an isolated measurement.
+
+Each row is one run. Fallback sampling makes repeated runs vary; earlier repeated `small` Hindi runs gave 55.22% to 57.87% WER. The turbo accuracy gain is much larger than that spread, but these are still 20 public clips, not dictation acceptance.
+
+**Oriserve output is Roman script, so it is not scored.** The CoSHE references are Devanagari plus English, so a WER against them would measure script rather than accuracy. Two clips were transcribed with Swift and Prime and read by eye (printed only, not saved):
+- Both produced Roman-script Hinglish.
+- Swift had more meaning errors (for example a nonsense phrase where the speaker named a film).
+- Prime followed the first clip closely, but repeated one word five times on the second clip.
+- Prime took 60.9 s and 79.5 s for 19.3 s and 27.6 s of audio (RTF about 3), plus 15.7 s to load. Two clips are only an indication.
+
+Roman-script accuracy needs Roman references; see the [roadmap](ROADMAP.md).
+
 ## Reproduce current settings
 
 With the fixtures already prepared and models cached:

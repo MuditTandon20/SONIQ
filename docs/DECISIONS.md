@@ -1,5 +1,21 @@
 # Decisions
 
+## D18 - Phase 2 candidates stay outside the app until measured (2026-12-08)
+
+The owner approved the full Phase 2 download set and chose D: for it, because C: had little free space. Everything sits in `D:\SONIQ-models`, outside the repository, so no weights can be committed:
+
+| Candidate | Source commit | License | Download |
+| --- | --- | --- | ---: |
+| large-v3-turbo, already CTranslate2 | `mobiuslabsgmbh/faster-whisper-large-v3-turbo` @ `0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf` (faster-whisper's own mapping for `turbo`) | MIT | 1.62 GB |
+| Oriserve Whisper-Hindi2Hinglish-Swift (whisper-base fine-tune) | `Oriserve/Whisper-Hindi2Hinglish-Swift` @ `cd0d4d013062d542569135460a79025337df1982` | Apache-2.0 | 0.30 GB |
+| Oriserve Whisper-Hindi2Hinglish-Prime (whisper-large-v3 fine-tune) | `Oriserve/Whisper-Hindi2Hinglish-Prime` @ `4edf7b8291f950e3ac4f32bdacb38c46800e77dc` | Apache-2.0 | 6.18 GB |
+
+Each was fetched with `huggingface_hub.snapshot_download` at the exact commit.
+
+**Conversion environment.** The Oriserve models are published in Transformers format. CTranslate2's own converter needs PyTorch and Transformers, so they were installed in a separate venv, `D:\SONIQ-models\convert-venv`: CPU-only torch 2.15.0, transformers 5.27.0, and ctranslate2 4.9.1, the same version as the app. Like the PyArrow fixture reader in D15, these are evaluation-only tools. They are not in `requirements.lock`, the worker or the installer. Both models were converted to float16 with the tokenizer and preprocessor files copied: Swift's `model.bin` is 138.5 MB and Prime's is 2.94 GB. Prime only fitted in RAM when loaded as float16 ([C21](CHALLENGES.md)).
+
+**Not pinned yet.** None of the candidates was added to `soniq/models.py`, so the desktop worker still cannot load them. The CLI loads them only as local folders that the person names. Turbo improved accuracy but was slower than real time on this laptop. The Oriserve models write the Roman-script Hinglish the owner wants, but they have no Roman reference set to be scored against. A candidate gets pinned, with per-file SHA-256 and a license notice, only after the owner-recorded Roman-Hinglish comparison shows a benefit at acceptable speed.
+
 ## D17 - Security-first production baseline (2026-12-06)
 
 The owner made security the top priority for a free Microsoft Store release, with no money to be spent.
