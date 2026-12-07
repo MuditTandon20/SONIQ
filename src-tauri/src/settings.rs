@@ -42,7 +42,7 @@ impl Settings {
     }
 
     pub fn validate(&self) -> Result<(), String> {
-        if !["tiny", "base", "small"].contains(&self.model.as_str())
+        if !["tiny", "base", "small", "hinglish-prime"].contains(&self.model.as_str())
             || !["int8", "float32"].contains(&self.compute_type.as_str())
             || !["auto", "en", "hi", "hinglish"].contains(&self.language.as_str())
             || !["verbatim", "clean", "paragraphs"].contains(&self.mode.as_str())
@@ -116,9 +116,12 @@ mod tests {
         settings.model = "tiny".into();
         settings.save(&path).unwrap();
         assert_eq!(Settings::read(&path).unwrap().model, "tiny");
+        settings.model = "hinglish-prime".into();
+        settings.save(&path).unwrap();
+        assert_eq!(Settings::read(&path).unwrap().model, "hinglish-prime");
         settings.model = "unknown".into();
         assert!(settings.save(&path).is_err());
-        assert_eq!(Settings::read(&path).unwrap().model, "tiny");
+        assert_eq!(Settings::read(&path).unwrap().model, "hinglish-prime");
     }
     #[test]
     fn automatic_language_is_omitted_and_explicit_modes_are_forwarded() {

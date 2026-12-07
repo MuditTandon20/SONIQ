@@ -24,7 +24,7 @@ This software uses FFmpeg libraries through PyAV. The installed PyAV 17.1.0 whee
 
 Before a public binary release, complete the dependency inventory and corresponding-source/notice obligations for the exact bundled native builds and transitive libraries. Do not label the entire installer “MIT only” or claim that packaging success establishes redistribution compliance. Public distribution, signing and clean-machine verification remain release gates. No public release was published by this local build.
 
-Models are not bundled. The desktop permits multilingual tiny/base/small from faster-whisper's identified Systran Hugging Face repositories. Review each model card and upstream Whisper license before redistributing weights. Custom datasets require consent or suitable licenses; the local JFK evaluation audio is not included in this application package.
+Models are not bundled. The desktop permits multilingual tiny/base/small from faster-whisper's identified Systran Hugging Face repositories (MIT), and `hinglish-prime`: Oriserve/Whisper-Hindi2Hinglish-Prime (Apache-2.0, fine-tuned from openai/whisper-large-v3, MIT) in the CTranslate2 conversion `itsskofficial/livewhisper-hinglish-prime` at a pinned commit (Apache-2.0). Credit for that model belongs to Oriserve. Review each model card and upstream Whisper license before redistributing weights. Custom datasets require consent or suitable licenses; the local JFK evaluation audio is not included in this application package.
 
 ## Supplementary license evidence (2026-11-25)
 

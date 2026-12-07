@@ -17,6 +17,9 @@ SCRIPT_HINTS = {
 
 
 class Transcriber:
+    # Set by a pinned model that is trained for one decode language (hinglish-prime).
+    fixed_language = None
+
     def __init__(self, model="base", compute_type="int8", download=False):
         from faster_whisper import WhisperModel
 
@@ -26,6 +29,7 @@ class Transcriber:
         # CLI research choice by the person running it; the desktop worker refuses it.
         if not model_path.is_dir():
             model_path = models.resolve(model, download)
+            self.fixed_language = models.MODELS[model].get("language")
         # Upstream otherwise falls back to downloading a tokenizer even for a
         # local model. Require complete weights to keep offline mode offline.
         if not (model_path / "tokenizer.json").is_file():
@@ -44,6 +48,13 @@ class Transcriber:
         result = self.transcribe_samples(audio, language, beam_size, vad, hotwords)
         return dict(result, audio=str(path), decode_seconds=decode_seconds)
 
+    def decode_options(self, language: str | None) -> tuple[str | None, str | None]:
+        """Return the Whisper language code and fixed script hint for a requested mode."""
+        if self.fixed_language:
+            # The model was fine-tuned to write one script; other hints would fight it.
+            return self.fixed_language, None
+        return ("hi" if language == "hinglish" else language), SCRIPT_HINTS.get(language)
+
     def transcribe_samples(self, audio: np.ndarray, language: str | None = None,
                            beam_size: int = 5, vad: bool = False, hotwords: str | None = None) -> dict:
         """Recognize mono 16 kHz samples, also used for measured chunk experiments."""
@@ -56,10 +67,11 @@ class Transcriber:
         detected = language
         # Exact digital silence is deterministic; quiet speech is not discarded.
         if np.any(audio):
+            decoder_language, prompt = self.decode_options(language)
             segments, info = self.model.transcribe(
-                audio, language="hi" if language == "hinglish" else language,
+                audio, language=decoder_language,
                 beam_size=beam_size, vad_filter=vad, task="transcribe", hotwords=hotwords,
-                initial_prompt=SCRIPT_HINTS.get(language),
+                initial_prompt=prompt,
             )
             text = "".join(segment.text for segment in segments).strip()
             detected = info.language

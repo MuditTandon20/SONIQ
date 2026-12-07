@@ -21,6 +21,12 @@ const languages: Record<string, string> = {
   hi: "Hindi",
   hinglish: "Hinglish",
 };
+const models: Record<string, string> = {
+  tiny: "Tiny · lighter",
+  base: "Base · balanced",
+  small: "Small · larger",
+  "hinglish-prime": "Hinglish Prime · Roman script",
+};
 type View = {
   phase: "loading" | "ready" | "recording" | "transcribing" | "error";
   message: string;
@@ -330,7 +336,7 @@ export function App() {
                 <div className="card-top">
                   <span className="eyebrow">VOICE TO TEXT</span>
                   <span className="engine-name">
-                    {settings?.model ?? "…"} <span>· CPU</span>
+                    {settings ? models[settings.model] ?? settings.model : "…"} <span>· CPU</span>
                   </span>
                 </div>
                 <div className="record-center">
@@ -423,7 +429,7 @@ export function App() {
               <aside className="session-panel" aria-label="Current dictation setup">
                 <h2>Session settings</h2>
                 <dl className="setup-list">
-                  <div><dt>Speech model</dt><dd>{settings?.model ?? "Connecting…"}</dd></div>
+                  <div><dt>Speech model</dt><dd>{settings ? models[settings.model] ?? settings.model : "Connecting…"}</dd></div>
                   <div><dt>Language</dt><dd>{settings ? languages[settings.language] : "—"}</dd></div>
                   <div><dt>Writing mode</dt><dd>{settings?.mode ?? "—"}</dd></div>
                   <div><dt>Model load</dt><dd>{view.model_load_seconds === null ? "—" : `${view.model_load_seconds.toFixed(1)} s, once per session`}</dd></div>
@@ -525,10 +531,15 @@ export function App() {
                     value={settings.model}
                     onChange={(e) => setting("model", e.target.value)}
                   >
-                    <option value="tiny">Tiny · lighter</option>
-                    <option value="base">Base · balanced</option>
-                    <option value="small">Small · larger</option>
+                    {Object.entries(models).map(([code, label]) => (
+                      <option value={code} key={code}>{label}</option>
+                    ))}
                   </select>
+                  {settings.model === "hinglish-prime" ? (
+                    <small>Writes Hindi-English speech in Roman script. A 3.1 GB
+                      download that needs about 3.5 GB of free memory, and on a
+                      mid-range laptop it takes about as long as you spoke.</small>
+                  ) : null}
                 </label>
                 <label>
                   Language
@@ -540,7 +551,9 @@ export function App() {
                       <option value={code} key={code}>{label}</option>
                     ))}
                   </select>
-                  <small>{settings.language === "hinglish"
+                  <small>{settings.model === "hinglish-prime"
+                    ? "Hinglish Prime always writes Roman-script Hinglish, so this setting is not used."
+                    : settings.language === "hinglish"
                     ? "For mixed Hindi and English. Review script and English spellings."
                     : settings.language === "hi" ? "Hindi in Devanagari. Review names and numbers."
                     : "Select a language when you know what you’ll speak."}</small>
