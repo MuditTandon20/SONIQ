@@ -2,12 +2,22 @@
 
 ## Phase 2 started - 2026-12-08 (resume here)
 
+**Paused by the owner on 2026-12-08**, after commit `eb01850` on branch `production-readiness`. Nothing is pushed. Resume with the desktop check of Hinglish Prime; it was started but not finished.
+
+- The debug app opened and showed the expected `Cannot load model 'base'` error, because the test cache holds only Prime. The owner had not yet chosen Hinglish Prime, saved, or dictated. The app was closed, and the owner's saved settings (base, English) are unchanged.
+- To restart the check without downloading 3 GB, run from the repository:
+  `$env:HF_HUB_CACHE='D:\SONIQ-models\pin-check-cache'; $env:HF_HUB_OFFLINE='1'; npm run desktop`.
+  That cache holds hard links to the verified Prime files in `D:\SONIQ-models\ct2\hindi2hinglish-prime-4edf7b8`, plus the community `preprocessor_config.json`. Its pinned hashes passed in the source worker.
+- In the app: open Preferences, choose "Hinglish Prime · Roman script", save, wait about 40 s for loading, then dictate one Hinglish sentence.
+- Afterwards, switch the model back to Base. The installed v0.2.0 app predates this change and rejects `hinglish-prime` as an invalid setting.
+- The laptop microphone was unmuted and set to 80% on 2026-12-08 ([C22](CHALLENGES.md)). The saved headset preference is absent, so capture falls back to the Windows default input.
+
 The owner said to continue and approved the full Phase 2 download set, stored on D: outside the repository. The project itself moved from OneDrive to `D:\Projects\SONIQ`; the old copy was deleted after the D: copy passed its checks.
 
 Done, measured on the existing 20-clip public sets (details in [BENCHMARKS](BENCHMARKS.md), choices in [D18](DECISIONS.md), problems in [C21](CHALLENGES.md)):
 - `large-v3-turbo` roughly halved Hindi WER against `small` (29.60% vs 57.31%) and lowered Hinglish WER (59.65% vs 78.82%). On this 11.7 GB laptop it ran slower than real time (Hindi RTF 3.28), so it is not yet a desktop default.
 - Oriserve Hindi2Hinglish Swift and Prime were converted to CTranslate2. Both write Roman-script Hinglish. Swift is fast (RTF 0.233); Prime is slow (RTF about 3 on two clips) and looped once on a repeated word.
-- No app code or pinned model list changed. The microphone was used only for the owner recordings below, each started by the owner.
+- The microphone was used only for the owner recordings below, each started by the owner.
 
 - The owner recorded 12 Roman-Hinglish sentences through the laptop microphone; the first take was silent because Windows had the input muted ([C22](CHALLENGES.md)). The Roman-script results are below.
 
