@@ -1,5 +1,19 @@
 # Decisions
 
+## D20 - Mulberry theme and an in-browser demo (2026-12-23)
+
+The owner asked for a different colour theme and a live demo to link from a resume.
+
+**Theme.** Colours in `src/style.css` are now named variables. The glass look from D14 is replaced by flat mulberry, blush and coral. Vermilion marks only an open microphone and errors. Text is larger than before. The app icon matches.
+
+**Layout and motion.** The sidebar became a top bar, and recording became a full-width stage. Motion is CSS only and stops under reduced-motion preferences. In the browser demo the ring draws the microphone's measured spectrum. The desktop engine does not send input levels, so there the ring shows only the state.
+
+**Demo.** A static page cannot run the Python worker, and scripted transcripts would be fake ASR. The demo therefore runs real Whisper in the visitor's browser. `vite.web.config.ts` swaps the Tauri API for `web/bridge.ts`, which answers the same commands and events, so the interface is shared. Controls a web page cannot honour are hidden.
+
+**Dependency.** `@huggingface/transformers` 4.3.2 (Apache-2.0) supplies feature extraction, decoding and tokenizing on ONNX Runtime Web (MIT). It is a development dependency: the desktop bundle does not contain it. The CPU-only runtime is used because it is about half the size of the default one and works in every current browser.
+
+**Hosting.** Only the built files are published, on the `gh-pages` branch. There is no server and no analytics.
+
 ## D19 - Hinglish Prime becomes an optional pinned model (2026-12-08)
 
 After the owner-clip comparison in D18, the owner chose Prime for accuracy over Swift for speed.

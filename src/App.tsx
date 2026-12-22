@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
-type Settings = {
+export type Settings = {
   model: string;
   compute_type: string;
   language: string;
@@ -15,19 +15,21 @@ type Settings = {
   live_preview: boolean;
   terminology: string;
 };
-const languages: Record<string, string> = {
-  auto: "Auto-detect",
-  en: "English",
-  hi: "Hindi",
-  hinglish: "Hinglish",
-};
-const models: Record<string, string> = {
-  tiny: "Tiny · lighter",
-  base: "Base · balanced",
-  small: "Small · larger",
-  "hinglish-prime": "Hinglish Prime · Roman script",
-};
-type View = {
+// True only in the browser demo build (vite.web.config.ts), which offers the
+// parts of the app that a web page can really do.
+const web = import.meta.env.MODE === "web";
+const languages: Record<string, string> = web
+  ? { en: "English", hi: "Hindi" }
+  : { auto: "Auto-detect", en: "English", hi: "Hindi", hinglish: "Hinglish" };
+const models: Record<string, string> = web
+  ? { tiny: "Tiny · 44 MB", base: "Base · 80 MB" }
+  : {
+      tiny: "Tiny · lighter",
+      base: "Base · balanced",
+      small: "Small · larger",
+      "hinglish-prime": "Hinglish Prime · Roman script",
+    };
+export type View = {
   phase: "loading" | "ready" | "recording" | "transcribing" | "error";
   message: string;
   text: string;
@@ -38,6 +40,8 @@ type View = {
   latency_seconds: number | null;
   model_load_seconds: number | null;
   inserted: boolean;
+  // Browser demo only: share of the model downloaded so far, 0 to 1.
+  progress?: number;
 };
 
 // Measured by the engine for this transcript; nothing is estimated here.
@@ -130,6 +134,54 @@ function Mic({ size = 22 }: { size?: number }) {
     >
       <rect x="8" y="2" width="8" height="13" rx="4" />
       <path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8" />
+    </svg>
+  );
+}
+
+const BARS = 72;
+
+// The ring around the microphone. The browser demo sends real input levels while
+// recording; the desktop engine does not, so there the ring only shows the state.
+function VoiceRing({ live }: { live: boolean }) {
+  const ring = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!web) return;
+    let stop: (() => void) | undefined;
+    let gone = false;
+    void listen<number[]>("levels", ({ payload }) => {
+      const bars = ring.current?.children;
+      if (!bars) return;
+      for (let i = 0; i < bars.length; i++) {
+        // Mirror the spectrum so the ring is symmetrical.
+        const half = Math.min(i, BARS - i) / (BARS / 2);
+        const level = payload[Math.floor(half * (payload.length - 1))] ?? 0;
+        (bars[i] as HTMLElement).style.setProperty("--level", level.toFixed(3));
+      }
+    }).then((unlisten) => {
+      if (gone) unlisten();
+      else stop = unlisten;
+    });
+    return () => {
+      gone = true;
+      stop?.();
+    };
+  }, []);
+  return (
+    <div className={`voice-ring ${web && live ? "measured" : ""}`} ref={ring} aria-hidden="true">
+      {Array.from({ length: BARS }, (_, i) => (
+        <i key={i} style={{ "--i": i } as React.CSSProperties} />
+      ))}
+    </div>
+  );
+}
+
+// Two drifting waves form the lower edge of the stage.
+function Waves() {
+  const wave = "M0 40 Q150 0 300 40 T600 40 T900 40 T1200 40 T1500 40 T1800 40 T2100 40 T2400 40 V90 H0Z";
+  return (
+    <svg className="waves" viewBox="0 0 1200 80" preserveAspectRatio="none" aria-hidden="true">
+      <path className="wave-back" d={wave} />
+      <path className="wave-front" d={wave} />
     </svg>
   );
 }
@@ -250,7 +302,7 @@ export function App() {
 
   return (
     <div className={`app-shell phase-${view.phase}`}>
-      <aside className="sidebar">
+      <header className="masthead">
         <a
           className="brand"
           href="#"
@@ -260,108 +312,66 @@ export function App() {
           }}
         >
           <span className="brand-mark">
-            <Mic size={21} />
+            <Mic size={20} />
           </span>
-          <span>
-            SONIQ
-          </span>
+          SONIQ
         </a>
-        <nav aria-label="Main navigation">
+        <nav className={`on-${page}`} aria-label="Main navigation">
           <button
-            className={page === "dictation" ? "nav-item selected" : "nav-item"}
+            className="nav-item"
             aria-current={page === "dictation" ? "page" : undefined}
             onClick={() => setPage("dictation")}
           >
-            <Mic size={18} />
-            Dictation<span className="nav-arrow">↗</span>
+            Dictation
           </button>
           <button
-            className={page === "settings" ? "nav-item selected" : "nav-item"}
+            className="nav-item"
             aria-current={page === "settings" ? "page" : undefined}
             onClick={() => setPage("settings")}
           >
-            <span aria-hidden="true">⚙</span>Preferences
+            Preferences
           </button>
         </nav>
-        <div className="sidebar-bottom">
-          <span className="privacy-glyph" aria-hidden="true">
-            ◈
-          </span>
-          <strong>Local speech engine</strong>
-          <p>
-            Audio is processed on this PC.
-          </p>
-          <span className="version">WINDOWS · v0.2.0</span>
-        </div>
-      </aside>
-      <main>
-        <header className="topbar">
+        <span className="local-badge">
+          <span className="status-dot" />
+          {web ? "Runs in this tab" : "Runs on this PC"}
+        </span>
+      </header>
+      {web ? (
+        <div className="demo-banner">
           <span>
-            Personal workspace <span className="slash">/</span>{" "}
-            {page === "dictation" ? "Dictation" : "Preferences"}
+            Live browser demo. The full app is for Windows and types into any
+            program.
           </span>
-          <span className="local-badge">
-            <span className="status-dot" />
-            ON-DEVICE RECOGNITION
-          </span>
-        </header>
-        <div className="content">
-          <div className="page-heading">
-            <div>
-              <h1>{page === "dictation" ? "Dictation studio" : "Preferences"}</h1>
-              <p>
-                {page === "dictation"
-                  ? "Click the microphone to dictate, then review your words below."
-                  : "Choose how this computer listens, transcribes and inserts text."}
-              </p>
-            </div>
+          <a href="https://github.com/MuditTandon20/SONIQ">
+            View source on GitHub
+          </a>
+        </div>
+      ) : null}
+      <main key={page}>
+        {error || notice ? (
+          <div className="alerts">
+            {error ? (
+              <div className="alert error" role="alert">
+                {error}
+              </div>
+            ) : null}
+            {notice ? (
+              <div className="alert" role="status">
+                {notice}
+              </div>
+            ) : null}
           </div>
-          {error ? (
-            <div className="alert error" role="alert">
-              {error}
-            </div>
-          ) : null}
-          {notice ? (
-            <div className="alert" role="status">
-              {notice}
-            </div>
-          ) : null}
-          {page === "dictation" ? (
-            <>
-              <div className="dictation-grid">
-              <section
-                className={`record-card ${active ? "is-recording" : ""}`}
-                aria-label="Voice recording"
-              >
-                <div className="card-top">
-                  <span className="eyebrow">VOICE TO TEXT</span>
+        ) : null}
+        {page === "dictation" ? (
+          <>
+            <section className="stage" aria-label="Voice recording">
+              <div className="stage-inner">
+                <div className="stage-copy">
                   <span className="engine-name">
-                    {settings ? models[settings.model] ?? settings.model : "…"} <span>· CPU</span>
+                    {settings ? models[settings.model] ?? settings.model : "…"}
                   </span>
-                </div>
-                <div className="record-center">
-                  <div className="sound-ribbon" aria-hidden="true">
-                    {Array.from({ length: 25 }, (_, index) => (
-                      <i key={index} style={{ height: `${12 + (12 - Math.abs(12 - index)) * 4}px`, animationDelay: `${index * -0.09}s` }} />
-                    ))}
-                  </div>
-                  <div className="record-orbit">
-                    <button
-                      className={`mic-button ${active ? "recording" : ""}`}
-                      aria-label={active ? "Stop recording" : "Start recording"}
-                      disabled={pending || (!active && view.phase !== "ready")}
-                      onClick={() =>
-                        void action("recording", { active: !active })
-                      }
-                    >
-                      {active ? (
-                        <span className="stop-icon" />
-                      ) : (
-                        <Mic size={32} />
-                      )}
-                    </button>
-                  </div>
-                  <h2>
+                  <h1 key={view.phase}>
                     {active
                       ? "Listening to you…"
                       : view.phase === "transcribing"
@@ -369,84 +379,108 @@ export function App() {
                         : view.phase === "loading"
                           ? "Getting ready…"
                           : view.phase === "error"
-                            ? "Let’s reconnect."
-                            : "Ready when you are."}
-                  </h2>
+                            ? web ? "Speak. It types. Nothing leaves." : "Let’s reconnect."
+                            : transcript
+                              ? "Got it. Say more?"
+                              : "Ready when you are."}
+                  </h1>
                   <p className="engine-message" role="status">
                     {view.message}
                   </p>
-                  {active ? (
-                    <div className="record-controls">
-                      <span className="record-clock">
-                        <span className="status-dot active" />
-                        {view.seconds.toFixed(1)}s / 120s
-                      </span>
+                  <div className="stage-actions">
+                    {active ? (
+                      <>
+                        <span className="record-clock">
+                          <span className="status-dot active" />
+                          {view.seconds.toFixed(1)}s / 120s
+                        </span>
+                        <button
+                          className="text-button"
+                          onClick={() => void action("cancel")}
+                        >
+                          Cancel
+                        </button>
+                      </>
+                    ) : null}
+                    {view.phase === "transcribing" ? (
                       <button
                         className="text-button"
                         onClick={() => void action("cancel")}
                       >
-                        Cancel
+                        Cancel transcription
                       </button>
-                    </div>
-                  ) : null}
-                  {view.phase === "transcribing" ? (
-                    <button
-                      className="text-button"
-                      onClick={() => void action("cancel")}
-                    >
-                      Cancel transcription
-                    </button>
-                  ) : null}
-                  {view.phase === "error" ? (
-                    <div className="recovery">
+                    ) : null}
+                    {web && (view.phase === "error" || view.phase === "ready") ? (
                       <button
                         className="button"
                         disabled={pending}
-                        onClick={() =>
-                          void action("reload", { download: false })
-                        }
+                        onClick={() => void action("sample")}
                       >
-                        Reload engine
+                        Transcribe a sample clip
                       </button>
-                      <button
-                        className="button secondary"
-                        disabled={pending}
-                        onClick={() =>
-                          void action("reload", { download: true })
-                        }
-                      >
-                        Download selected model
-                      </button>
-                    </div>
-                  ) : null}
-                </div>
-                <div className="shortcut-strip">
-                  <span>Dictate in another app</span>
-                  <kbd>{settings?.shortcut ?? "Ctrl+Space"}</kbd>
-                  <span>hold to talk · release to finish</span>
-                </div>
-              </section>
-              <aside className="session-panel" aria-label="Current dictation setup">
-                <h2>Session settings</h2>
-                <dl className="setup-list">
-                  <div><dt>Speech model</dt><dd>{settings ? models[settings.model] ?? settings.model : "Connecting…"}</dd></div>
-                  <div><dt>Language</dt><dd>{settings ? languages[settings.language] : "—"}</dd></div>
-                  <div><dt>Writing mode</dt><dd>{settings?.mode ?? "—"}</dd></div>
-                  <div><dt>Model load</dt><dd>{view.model_load_seconds === null ? "—" : `${view.model_load_seconds.toFixed(1)} s, once per session`}</dd></div>
-                  <div><dt>Auto insertion</dt><dd>{settings ? settings.auto_insert ? "On" : "Off · manual copy" : "—"}</dd></div>
-                </dl>
-                <button className="button secondary setup-button" disabled={!settings} onClick={() => setPage("settings")}>Adjust preferences <span aria-hidden="true">↗</span></button>
-                <div className="local-card"><Mic size={22} /><div><strong>Preferred input</strong><small>{settings ? settings.microphone || "Windows default" : "Connecting…"}</small></div></div>
-              </aside>
-              <section
-                className="transcript-card"
-                aria-label="Transcript preview"
-              >
-                <div className="transcript-header">
-                  <div>
-                    <h2>Your words</h2>
-                    <span>Only this session. No saved history.</span>
+                    ) : null}
+                    {view.phase === "error" ? (
+                      <>
+                        {web ? null : (
+                          <button
+                            className="button"
+                            disabled={pending}
+                            onClick={() =>
+                              void action("reload", { download: false })
+                            }
+                          >
+                            Reload engine
+                          </button>
+                        )}
+                        <button
+                          className="button secondary"
+                          disabled={pending}
+                          onClick={() =>
+                            void action("reload", { download: true })
+                          }
+                        >
+                          {web ? "Load model to use my mic" : "Download selected model"}
+                        </button>
+                      </>
+                    ) : null}
                   </div>
+                  <p className="stage-note">
+                    {web ? (
+                      "Sample: John F. Kennedy’s 1961 inaugural address, 11 seconds, public domain."
+                    ) : (
+                      <>
+                        In any other app, hold{" "}
+                        <kbd>{settings?.shortcut ?? "Ctrl+Space"}</kbd> to talk
+                        and release to finish.
+                      </>
+                    )}
+                  </p>
+                </div>
+                <div className="orb">
+                  <VoiceRing live={active} />
+                  <span className="ripple" aria-hidden="true" />
+                  <span className="ripple late" aria-hidden="true" />
+                  {view.phase === "loading" ? (
+                    <svg className={`load-ring ${view.progress ? "" : "unknown"}`} viewBox="0 0 100 100" aria-hidden="true">
+                      <circle cx="50" cy="50" r="47" pathLength="1" style={{ strokeDashoffset: 1 - (view.progress || 0.25) }} />
+                    </svg>
+                  ) : null}
+                  <button
+                    className={`mic-button ${active ? "recording" : ""}`}
+                    aria-label={active ? "Stop recording" : "Start recording"}
+                    disabled={pending || (!active && view.phase !== "ready")}
+                    onClick={() => void action("recording", { active: !active })}
+                  >
+                    {active ? <span className="stop-icon" /> : <Mic size={46} />}
+                  </button>
+                </div>
+              </div>
+              <Waves />
+            </section>
+            <div className="content dictation-grid">
+              <section className="transcript-card" aria-label="Transcript preview">
+                <div className="transcript-header">
+                  <h2>Your words</h2>
                   <div className="transcript-tools">
                     <button
                       className={`tab-button ${!original ? "chosen" : ""}`}
@@ -475,47 +509,77 @@ export function App() {
                 </div>
                 {view.partial && active ? (
                   <div className="partial">
-                    <span>LIVE PREVIEW · MAY CHANGE</span>
+                    <span>Live preview · may change</span>
                     <p>{view.partial}</p>
                   </div>
                 ) : transcript ? (
-                  <div className="transcript-text" tabIndex={0}>
-                    {transcript}
+                  <div className="transcript-text" tabIndex={0} key={transcript}>
+                    {transcript.split(/(\s+)/).map((part, i) =>
+                      part.trim() ? (
+                        <span
+                          className="word"
+                          key={i}
+                          style={{ animationDelay: `${Math.min(i * 28, 1600)}ms` }}
+                        >
+                          {part}
+                        </span>
+                      ) : (
+                        part
+                      ),
+                    )}
+                  </div>
+                ) : active || view.phase === "transcribing" ? (
+                  <div className="placeholder-lines" aria-hidden="true">
+                    <i /><i /><i />
                   </div>
                 ) : (
                   <div className="empty-transcript">
-                    <span aria-hidden="true">“</span>
-                    <p>A clear space for your next thought.</p>
-                    <small>
-                      Your transcript will appear here after recording.
-                    </small>
+                    <p>Your transcript will appear here.</p>
+                    <small>Kept for this session only. No saved history.</small>
                   </div>
                 )}
+                {metrics.length ? (
+                  <ul className="metrics" aria-label="Transcript measurements">
+                    {metrics.map((item, i) => (
+                      <li key={item} style={{ animationDelay: `${500 + i * 90}ms` }}>{item}</li>
+                    ))}
+                  </ul>
+                ) : null}
                 <div className="transcript-footer">
                   <span>
                     {view.inserted
                       ? "✓ Inserted into original field"
-                      : "Preview first. Copy whenever you’re ready."}
+                      : "No audio uploads. No account. No transcript history."}
                   </span>
-                  {metrics.length ? null : (
+                  {metrics.length || web ? null : (
                     <span>Hindi / Hinglish · experimental</span>
                   )}
                 </div>
-                {metrics.length ? (
-                  <ul className="metrics" aria-label="Transcript measurements">
-                    {metrics.map((item) => (
-                      <li key={item}>{item}</li>
-                    ))}
-                  </ul>
-                ) : null}
               </section>
-              </div>
-              <div className="privacy-note">
-                <span aria-hidden="true">◇</span> No audio uploads. No account.
-                No transcript history.
-              </div>
-            </>
-          ) : settings ? (
+              <aside className="session-panel" aria-label="Current dictation setup">
+                <h2>Session settings</h2>
+                <dl className="setup-list">
+                  <div><dt>Speech model</dt><dd>{settings ? models[settings.model] ?? settings.model : "Connecting…"}</dd></div>
+                  <div><dt>Language</dt><dd>{settings ? languages[settings.language] : "—"}</dd></div>
+                  <div><dt>Writing mode</dt><dd className="mode">{settings?.mode ?? "—"}</dd></div>
+                  <div><dt>{web ? "Download and load" : "Model load"}</dt><dd>{view.model_load_seconds === null ? "—" : `${view.model_load_seconds.toFixed(1)} s`}</dd></div>
+                  {web ? null : <div><dt>Auto insertion</dt><dd>{settings ? settings.auto_insert ? "On" : "Off · manual copy" : "—"}</dd></div>}
+                  <div><dt>Microphone</dt><dd>{settings ? settings.microphone || (web ? "Browser default" : "Windows default") : "Connecting…"}</dd></div>
+                </dl>
+                <button className="button secondary setup-button" disabled={!settings} onClick={() => setPage("settings")}>Adjust preferences</button>
+              </aside>
+            </div>
+          </>
+        ) : settings ? (
+          <div className="content">
+            <div className="page-heading">
+              <h1>Preferences</h1>
+              <p>
+                {web
+                  ? "Choose the model and language. The Windows app adds microphones, shortcuts, clean-up and automatic typing."
+                  : "Choose how this computer listens, transcribes and inserts text."}
+              </p>
+            </div>
             <form
               className="settings-card"
               onSubmit={(event) => void save(event)}
@@ -558,6 +622,7 @@ export function App() {
                     : settings.language === "hi" ? "Hindi in Devanagari. Review names and numbers."
                     : "Select a language when you know what you’ll speak."}</small>
                 </label>
+                {web ? null : <>
                 <label>
                   Microphone preference
                   <select
@@ -615,7 +680,9 @@ export function App() {
                     </option>
                   </select>
                 </label>
+                </>}
               </div>
+              {web ? null : <>
               <label className="vocabulary-label">
                 Custom terminology
                 <textarea
@@ -691,10 +758,12 @@ export function App() {
                   </small>
                 </span>
               </label>
+              </>}
               <div className="settings-actions">
                 <button className="button" disabled={pending || busy}>
                   {draft ? "Save changes" : "Save preferences"}
                 </button>
+                {web ? null : <>
                 <button
                   type="button"
                   className="button secondary"
@@ -715,17 +784,19 @@ export function App() {
                 >
                   Refresh inputs
                 </button>
+                </>}
               </div>
               <p className="settings-note">
                 Model downloads contact Hugging Face and can be large. Audio and
-                transcripts are never sent. Preferences are stored locally;
-                temporary capture files are deleted after processing.
+                transcripts are never sent. {web
+                  ? "Preferences last until you close this tab."
+                  : "Preferences are stored locally; temporary capture files are deleted after processing."}
               </p>
             </form>
-          ) : (
-            <p>Loading preferences…</p>
-          )}
-        </div>
+          </div>
+        ) : (
+          <p className="content">Loading preferences…</p>
+        )}
       </main>
     </div>
   );

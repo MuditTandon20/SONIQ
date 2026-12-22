@@ -1,5 +1,9 @@
 # Roadmap
 
+## Theme and browser demo - 2026-12-23
+
+Branch `web-demo` adds the mulberry theme and the browser demo ([D20](DECISIONS.md)). In a Chromium browser the demo transcribed the JFK sample correctly with `tiny` and `base`. Recording, cancelling a recording, cancelling a transcription and refused microphone access were checked with a synthetic audio stream, not a physical microphone. Hindi in the demo, Safari and Firefox were not checked. The Hinglish Prime desktop check below is still the next engineering step.
+
 ## Phase 2 started - 2026-12-08 (resume here)
 
 **Paused by the owner on 2026-12-08**, after commit `eb01850` on branch `production-readiness`. Nothing is pushed. Resume with the desktop check of Hinglish Prime; it was started but not finished.

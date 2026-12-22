@@ -2,6 +2,8 @@
 
 Local, Windows-first voice dictation with a Tauri desktop interface and a reusable Python speech engine. Audio recognition stays on your device. The CLI remains available for recording, evaluation and experiments.
 
+**[Try the live browser demo](https://mudittandon20.github.io/SONIQ/)**: real Whisper recognition running inside your browser tab, with a sample clip or your own microphone. It is a demo of the interface and recognition, not the Windows app (see [Browser demo](#browser-demo)).
+
 Start with the [Hinglish project walkthrough and 12 interview questions with answers](docs/PROJECT-GUIDE.md), or the English [plain-language explanation and interview guide](docs/INTERVIEW-GUIDE.md). The [speech benchmark](docs/BENCHMARKS.md) covers English, Hindi and mixed Hindi/English. [Security checks](docs/SECURITY.md) cover the desktop, worker and dependencies.
 
 ## Results at a glance
@@ -23,7 +25,7 @@ Measured on 2026-12-02 on the development laptop (CPU only, INT8, VAD on, `small
 | Model weights on disk (`tiny` / `base` / `small`) | 75 / 142 / 464 MB |
 | Release executable / installer (2026-12-02 build, unsigned) | 8.4 MiB / 73.7 MiB |
 | One real dictation in the app (English, `base`, 5.2 s of speech) | text ready 1.0 s after stop, 6.0× real time |
-| Automated tests | 61 Python, 10 Rust |
+| Automated tests | 77 Python, 10 Rust |
 
 English is usable; Hindi and Hinglish remain experimental. Timings vary up to about 4× between runs on this laptop (see [CHALLENGES C18](docs/CHALLENGES.md)), so treat them as one sample. After each dictation the app shows its own measured audio length, time from stop to transcript, recognition time, real-time speed and word count.
 
@@ -31,7 +33,7 @@ Source repository: [MuditTandon20/SONIQ](https://github.com/MuditTandon20/SONIQ)
 
 Application code is MIT licensed; dependencies, evaluation audio and model weights retain their own licenses.
 
-The desktop interface uses pearl glass panels, blue accents, a dimensional microphone control, and a current-setup panel. Recording and processing animations follow the actual engine state; reduced-motion preferences disable animations. The redesigned UI does not change the speech engine or microphone activation controls.
+The desktop interface uses a mulberry and coral theme: a full-width voice stage with a reactive ring around the microphone, and the transcript below it. Vermilion is reserved for an open microphone and errors. Recording and processing animations follow the actual engine state; reduced-motion preferences disable animations. The redesigned UI does not change the speech engine or microphone activation controls.
 
 ## Desktop (Windows PowerShell)
 
@@ -58,6 +60,12 @@ Preferences offer separate English, Hindi, Hinglish and automatic language detec
 Experimental live preview refreshes a rolling 12-second window at most once every four seconds, with one request in flight. It is provisional, may repeat/change text, and is never inserted. Final ASR uses the complete bounded recording. This is windowed re-transcription, not an incremental Whisper decoder. Silence filtering does not automatically stop recording; the user controls boundaries.
 
 Settings are validated and atomically replaced under `%APPDATA%\ai.soniq.desktop\settings.json`. Temporary desktop captures live under `%LOCALAPPDATA%\ai.soniq.desktop\captures`; normal completion/cancellation removes them, and startup removes leftover app-owned session directories after crashes. Deletion is not secure erasure. A named Windows mutex prevents multiple app instances. Closing the app exits and terminates its supervised worker. No autostart or background microphone activation is configured.
+
+## Browser demo
+
+`npm run dev:web` serves the demo and `npm run build:web` writes it to `dist-web/`. It is the same React interface with the Tauri bridge replaced by `web/bridge.ts`, and it runs Whisper `tiny` or `base` (8-bit ONNX, pinned commits) in a Web Worker on the CPU. Audio stays in the tab. The page downloads model weights from Hugging Face only after you press a button.
+
+It does not use the Python engine, so the benchmark figures above do not describe it. It has no global shortcut, automatic typing, voice filtering, clean-up modes, Hinglish mode or language detection.
 
 ## Build an installer
 
