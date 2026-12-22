@@ -6,10 +6,13 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
+    "dev:web": "vite --config vite.web.config.ts",
+    "build:web": "tsc --noEmit && vite build --config vite.web.config.ts",
     "tauri": "tauri",
     "desktop": "tauri dev",
     "package:worker": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-worker.ps1",
-    "package": "npm run package:worker && tauri build --config src-tauri/tauri.release.conf.json"
+    "package:app": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-app.ps1",
+    "package": "npm run package:worker && npm run package:app"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.9.0",
@@ -17,11 +20,12 @@
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
+    "@huggingface/transformers": "4.3.2",
     "@tauri-apps/cli": "^2.9.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.1.0",
     "typescript": "~5.9.3",
-    "vite": "^7.2.0",
-    "@vitejs/plugin-react": "^5.1.0"
+    "vite": "^7.2.0"
   }
 }

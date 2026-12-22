@@ -61,6 +61,14 @@ Security is the top priority for release. SONIQ protects these assets against th
 
 ## Observed checks
 
+### 2026-12-23 (local, plus the published demo)
+
+- **Secrets.** A pattern scan of all tracked files, all 243 text and binary objects in Git history, the built frontends, the executable and 973 worker files found no credentials. GitHub's scanner reported one "Mistral AI API Key", which is the public class name `Mistral3ForConditionalGeneration` in Transformers.js. A pattern scan cannot recognise every possible secret.
+- **Rust.** `cargo-audit 0.23.0` reported RUSTSEC-2026-0649, -0650 and -0659 in serde_json 1.0.154. It was updated to 1.0.157, and the yanked serde 1.0.229 crates to 1.0.230.
+- **Python and npm.** `pip-audit 2.10.1` on the lock and `npm audit` (including development packages) found no known vulnerabilities. npm registry signatures verified.
+- **Builder path.** The executable contained the builder's Windows profile path in panic messages. `scripts/package-app.ps1` now remaps it and fails if it is still present.
+- **Demo page.** A content policy limits the page to its own files; a test request to another site was blocked. During a synthetic recording on the public page, the page's requests were downloads of its own files only, and it set no cookies or local storage. That log does not cover the recognizer worker, whose code only downloads model files. GitHub Pages cannot send response headers, so the worker has no enforced policy and the page can be framed by other sites.
+
 ### 2026-12-06 (local, before any remote CI run)
 
 - **Python.** 70 tests and venv pip check passed. A fresh venv built only from `requirements.lock` with `--require-hashes` passed pip check and all 70 tests. `pip-audit 2.10.1` found no known vulnerabilities in the lock.

@@ -9,9 +9,11 @@ reports/
 *.wav
 *.mp3
 *.flac
+!web/public/jfk.flac
 *.jsonl
 node_modules/
 dist/
+dist-web/
 src-tauri/target/
 src-tauri/gen/
 src-tauri/resources/
