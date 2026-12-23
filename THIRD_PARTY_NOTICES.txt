@@ -1,6 +1,7 @@
 SONIQ browser demo - third-party notices
 
 Whisper model weights (OpenAI; ONNX conversions by onnx-community) are downloaded from Hugging Face, not bundled.
+Hindi and Hinglish weights: Whisper-Hindi2Hinglish-Swift and -Apex by Oriserve (Apache-2.0; ONNX conversions by Hirecentive-D3l and onnx-community), also downloaded, not bundled.
 Sample clip: John F. Kennedy inaugural address, 20 January 1961, public domain.
 
 React, React DOM - MIT
