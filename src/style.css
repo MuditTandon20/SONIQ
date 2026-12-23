@@ -108,6 +108,9 @@ nav.on-settings:before { transform: translateX(100%); }
 .engine-name { display: inline-block; border: 1px solid var(--wine-line); color: var(--blush); padding: 4px 12px; border-radius: 99px; font-size: 13px; }
 .stage h1 { font-size: clamp(34px, 5.2vw, 64px); line-height: 1.02; letter-spacing: -1.8px; font-weight: 700; margin: 16px 0 14px; text-wrap: balance; }
 .engine-message { font-size: 16px; line-height: 1.55; color: var(--blush); max-width: 50ch; margin: 0; min-height: 3.1em; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.language-picker { display: inline-flex; gap: 4px; margin-top: 10px; padding: 4px; border-radius: 99px; background: rgb(255 255 255 / .1); }
+.language-picker button { border: 0; background: none; color: var(--blush); border-radius: 99px; padding: 8px 18px; font-size: 14px; font-weight: 600; transition: background .3s, color .3s; }
+.language-picker button[aria-pressed="true"] { background: var(--blush); color: var(--wine-deep); }
 .stage-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 46px; margin: 14px 0 16px; }
 .stage-actions > * { animation: rise .4s cubic-bezier(.2, .8, .3, 1) both; }
 .stage-note { font-size: 13px; line-height: 1.6; color: var(--blush); margin: 0; }

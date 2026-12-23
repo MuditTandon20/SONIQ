@@ -155,6 +155,24 @@ What these runs show:
 
 Limits: one speaker, one microphone and 12 short sentences, each from a single run. Only about 1.9 GB of RAM was free during these runs, so speed is not an isolated measurement. A Wispr Flow comparison needs its output for the same 12 clips.
 
+## Browser demo models - 2026-12-23
+
+These rows measure the ONNX files the demo downloads ([D21](DECISIONS.md)), greedy decoding, with silent edges trimmed. Swift and `small` ran in Node on the CPU. Apex ran in Chromium on WebGPU, on the laptop's integrated Intel graphics.
+
+| Set | Model | Clips | WER | CER | RTF |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Owner Hinglish, Roman references | Swift q8, model spelling, not trimmed | 12 | 39.6% | 22.1% | 0.26 |
+| Owner Hinglish, Roman references | Swift q8, trimmed, everyday spelling | 12 | 25.2% | 14.9% | 0.15 |
+| Owner Hinglish, Roman references | Apex q4f16, model spelling, not trimmed | 12 | 26.4% | 13.2% | not isolated |
+| Owner Hinglish, Roman references | Apex q4f16, trimmed, everyday spelling | 12 | **14.5%** | **10.1%** | 1.57 |
+| FLEURS English | Whisper small q8 | 20 | 8.6% | 3.9% | 0.37 |
+
+FLEURS Hindi has Devanagari references. They were transliterated by a script, and both sides were reduced to a sound-alike key before scoring. That gave 34.0% WER for Swift on 20 clips. On the first 10 clips it gave 33.3% for Swift and 28.5% for Apex. These figures overstate the errors, because the script turns English loanwords into forms such as `grinlaind` while the models write `Greenland`. Use them to compare the two models only.
+
+Of Apex's 23 word errors on the owner clips, 14 are in the first one or two words of a clip. Prime and Swift miss mostly the same words, which suggests the recordings lost their openings; this was not proven.
+
+Limits: the everyday spelling list was written after seeing these 12 clips, so 25.2% and 14.5% are likely optimistic for new speech. It is one speaker, one microphone and 159 reference words. Demo `base` (the "Fast" English choice) was not scored in this form; its desktop row above is 11.82%. No result here is close to zero error.
+
 ## Reproduce current settings
 
 With the fixtures already prepared and models cached:

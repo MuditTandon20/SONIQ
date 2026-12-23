@@ -1,5 +1,19 @@
 # Decisions
 
+## D21 - Hindi and Hinglish in English letters in the demo (2026-12-23)
+
+The owner spoke Hindi to the demo and got Urdu script or an English translation. General Whisper `tiny` and `base` do that, and scored about 90% WER or worse on Hindi here. The owner wants Hindi words in English letters, plus a Hinglish mode.
+
+**Models.** Hindi and Hinglish both use Oriserve's Apache-2.0 fine-tunes, which write Roman script: Swift (whisper-base size) or Apex (large-v3-turbo size). The language picker chooses the weights, so a visitor cannot pair Hindi with a model that writes another script. The ONNX files are community conversions at pinned commits; the browser does not check their hashes. Their accuracy was measured, not assumed ([BENCHMARKS](BENCHMARKS.md)).
+
+**WebGPU.** Apex took over five times the audio length on the CPU, so it runs only on WebGPU with 16-bit support, and the page says so when that is missing. This replaces the CPU-only runtime from D20: the runtime download grows from 14 MB to 27 MB before compression.
+
+**Text.** Silent edges are trimmed, because Swift lost words after an opening silence. The models spell by strict transliteration (`chaahie`), so `web/speech.ts` applies everyday spellings (`chahiye`) with a fixed word list and one vowel rule. It never adds or removes words, and "Original" shows the model's own text. It can respell a rare English word that matches the list, such as "lie".
+
+**Microphone.** Browser noise suppression and echo cancellation are now off, because call-style processing can swallow a first word. The effect has not been measured on a physical microphone.
+
+**Not changed.** The Windows app still writes Devanagari for Hindi with the Whisper models; Hinglish Prime (D19) is its Roman-script option.
+
 ## D20 - Mulberry theme and an in-browser demo (2026-12-23)
 
 The owner asked for a different colour theme and a live demo to link from a resume.

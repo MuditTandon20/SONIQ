@@ -30,8 +30,6 @@ export default defineConfig({
   resolve: {
     alias: [
       { find: /^@tauri-apps\/api\/(core|event)$/, replacement: file("./web/bridge.ts") },
-      // The CPU-only runtime is half the size of the WebGPU build the library imports.
-      { find: "onnxruntime-web/webgpu", replacement: "onnxruntime-web/wasm" },
     ],
   },
   worker: { format: "es" },

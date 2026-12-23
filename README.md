@@ -2,7 +2,7 @@
 
 Local, Windows-first voice dictation with a Tauri desktop interface and a reusable Python speech engine. Audio recognition stays on your device. The CLI remains available for recording, evaluation and experiments.
 
-**[Try the live browser demo](https://mudittandon20.github.io/SONIQ/)**: real Whisper recognition running inside your browser tab, with a sample clip or your own microphone. It is a demo of the interface and recognition, not the Windows app (see [Browser demo](#browser-demo)).
+**[Try the live browser demo](https://mudittandon20.github.io/SONIQ/)**: real Whisper recognition running inside your browser tab, in English, Hindi or Hinglish. Hindi speech is written in English letters. It is a demo of the interface and recognition, not the Windows app (see [Browser demo](#browser-demo)).
 
 Start with the [Hinglish project walkthrough and 12 interview questions with answers](docs/PROJECT-GUIDE.md), or the English [plain-language explanation and interview guide](docs/INTERVIEW-GUIDE.md). The [speech benchmark](docs/BENCHMARKS.md) covers English, Hindi and mixed Hindi/English. [Security checks](docs/SECURITY.md) cover the desktop, worker and dependencies.
 
@@ -25,7 +25,7 @@ Measured on 2026-12-02 on the development laptop (CPU only, INT8, VAD on, `small
 | Model weights on disk (`tiny` / `base` / `small`) | 75 / 142 / 464 MB |
 | Release executable / installer (2026-12-02 build, unsigned) | 8.4 MiB / 73.7 MiB |
 | One real dictation in the app (English, `base`, 5.2 s of speech) | text ready 1.0 s after stop, 6.0× real time |
-| Automated tests | 77 Python, 10 Rust |
+| Automated tests | 77 Python, 10 Rust, 3 JavaScript |
 
 English is usable; Hindi and Hinglish remain experimental. Timings vary up to about 4× between runs on this laptop (see [CHALLENGES C18](docs/CHALLENGES.md)), so treat them as one sample. After each dictation the app shows its own measured audio length, time from stop to transcript, recognition time, real-time speed and word count.
 
@@ -63,9 +63,9 @@ Settings are validated and atomically replaced under `%APPDATA%\ai.soniq.desktop
 
 ## Browser demo
 
-`npm run dev:web` serves the demo and `npm run build:web` writes it to `dist-web/`. It is the same React interface with the Tauri bridge replaced by `web/bridge.ts`, and it runs Whisper `tiny` or `base` (8-bit ONNX, pinned commits) in a Web Worker on the CPU. Audio stays in the tab. The page downloads model weights from Hugging Face only after you press a button.
+`npm run dev:web` serves the demo and `npm run build:web` writes it to `dist-web/`. It is the same React interface with the Tauri bridge replaced by `web/bridge.ts`, and it runs Whisper models (ONNX, pinned commits in `web/models.ts`) in a Web Worker. English uses Whisper `base` or `small`. Hindi and Hinglish use Oriserve models that write English letters: Swift (106 MB, CPU) for "Fast" and Apex (606 MB, WebGPU) for "Accurate". Measured error rates are in [BENCHMARKS](docs/BENCHMARKS.md). Audio stays in the tab. The page downloads model weights from Hugging Face only after you press a button.
 
-It does not use the Python engine, so the benchmark figures above do not describe it. It has no global shortcut, automatic typing, voice filtering, clean-up modes, Hinglish mode or language detection.
+It does not use the Python engine, so the benchmark figures above do not describe it. It has no global shortcut, automatic typing, voice filtering, clean-up modes or language detection.
 
 ## Build an installer
 

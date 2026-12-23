@@ -1,5 +1,9 @@
 # Roadmap
 
+## Roman-script Hindi and Hinglish in the demo - 2026-12-23
+
+The demo now has English, Hindi and Hinglish buttons, and writes Hindi speech in English letters ([D21](DECISIONS.md), [BENCHMARKS](BENCHMARKS.md)). An owner clip played through a synthetic microphone was transcribed end to end with Swift, and the English sample still worked. A physical microphone was not used. Next: collect new owner clips that the spelling list has not seen, and consider Apex for the Windows app.
+
 ## Theme and browser demo - 2026-12-23
 
 Branch `web-demo` adds the mulberry theme and the browser demo ([D20](DECISIONS.md)). In a Chromium browser the demo transcribed the JFK sample correctly with `tiny` and `base`. Recording, cancelling a recording, cancelling a transcription and refused microphone access were checked with a synthetic audio stream, not a physical microphone. Hindi in the demo, Safari and Firefox were not checked. The Hinglish Prime desktop check below is still the next engineering step.
