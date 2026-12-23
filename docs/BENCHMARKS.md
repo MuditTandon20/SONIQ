@@ -188,7 +188,7 @@ Processing off, everyday spelling as now shipped:
 How to read this:
 
 - **Spelling.** The spelling list was extended after seeing these transcripts, so the Hindi and Hinglish figures are optimistic for new speech. With the earlier list, Apex scored 25.5% on Hindi and 17.9% on Hinglish, and Swift 35.1% and 33.0%. That difference is spelling, not recognition.
-- **Repeats.** In three clips both Hinglish models wrote an extra repeated phrase, and two of those clips are longer than their sentence needs, so the owner probably restarted. The references were not changed. Those words count as errors.
+- **Repeats.** In three clips both Hinglish models wrote extra or repeated words. Speech in those clips lasts 1.4 to 1.9 times as long as the owner's median reading speed predicts, which fits a restarted sentence but does not prove it: two clips without extra words are about 1.5 times as long. Nobody has checked these clips by ear. The references were not changed, so the extra words count as errors.
 - **Microphone processing.** Off gave 55 word errors in total for Swift and `small`, on gave 55. The setting stays off.
 - **Openings.** Apex got the first word of every Hindi and Hinglish clip right, unlike the 12 earlier recordings. Those had digital silence before speech, which a noise gate would leave.
 - **Speed.** Apex took 14 to 129 s per clip here, with other work on the same graphics chip. This is not an isolated timing.
