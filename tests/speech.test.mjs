@@ -6,6 +6,8 @@ import { everydaySpelling, trimSilence } from "../web/speech.ts";
 test("everyday spelling keeps capitals, punctuation and English words", () => {
   assert.equal(everydaySpelling("Mainne report ka draft bataana chaahie, vah kaam aaya."),
     "Maine report ka draft batana chahiye, woh kaam aaya.");
+  assert.equal(everydaySpelling("Saare log jaana chaahte hain, bhaarat ki sarkaar ko bataaya."),
+    "Saare log jaana chahte hain, bharat ki sarkar ko bataya.");
   assert.equal(everydaySpelling("Please check the Excel sheet."), "Please check the Excel sheet.");
 });
 

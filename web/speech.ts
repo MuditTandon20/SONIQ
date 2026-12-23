@@ -18,27 +18,32 @@ export function trimSilence(samples: Float32Array, rate = 16000): Float32Array {
 }
 
 // The Hinglish models spell by strict transliteration ("chaahie", "vah").
-// These are the everyday chat spellings of very common Hindi words.
-const everyday: Record<string, string> = {
-  vah: "woh", vahi: "wahi", vahaan: "wahan", yahaan: "yahan", yah: "yeh", kahaan: "kahan",
-  jahaan: "jahan", chaahie: "chahiye", chaahe: "chahe", islie: "isliye", lie: "liye",
-  kie: "kiye", mainne: "maine", ham: "hum", hamen: "humein", hamein: "humein",
-  hamne: "humne", hamaara: "hamara", unhen: "unhe", inhen: "inhe", unhonne: "unhone",
-  inhonne: "inhone", tumhen: "tumhe", jismen: "jisme", ismen: "isme", usmen: "usme",
-  unmen: "unme", inmen: "inme", kismen: "kisme", donon: "dono", haphte: "hafte",
-  haphta: "hafta", saph: "saaf", pichhale: "pichle", pichhla: "pichla", pichhli: "pichli",
-  pichhle: "pichle", agale: "agle", agala: "agla", achchha: "accha", achchhi: "acchi",
-  achchhe: "acche", kuchh: "kuch", khatm: "khatam", vaala: "wala", vaali: "wali", vaale: "wale",
-  thik: "theek", nahin: "nahi", kyon: "kyun", kyonki: "kyunki", gae: "gaye",
-  chaahta: "chahta", chaahte: "chahte", chaahti: "chahti",
-};
+// These are the everyday chat spellings of common Hindi words, as "model everyday".
+const everyday = Object.fromEntries(`
+vah woh, vahi wahi, vahaan wahan, yahaan yahan, yah yeh, kahaan kahan, jahaan jahan, kyon kyun,
+kyonki kyunki, nahin nahi, haalaanki halanki, lie liye, islie isliye, kie kiye, chaahie chahiye,
+chaahe chahe, chaahta chahta, chaahte chahte, chaahti chahti, bhaarat bharat,
+mainne maine, ham hum, hamen humein, hamne humne, hamaara hamara, hamaare hamare, hamaari hamari,
+unhen unhe, inhen inhe, unhonne unhone, inhonne inhone, tumhen tumhe, tumhaara tumhara,
+tumhaare tumhare, tumhaari tumhari, jismen jisme, ismen isme, usmen usme, unmen unme, inmen inme,
+kismen kisme, mujhase mujhse, tujhase tujhse, usase usse, isase isse, donon dono, kuchh kuch,
+achchha accha, achchhi acchi, achchhe acche, bachcha baccha, bachche bacche, bachchon bacchon,
+thik theek, zyaada zyada, khatm khatam, saaph saaf, saph saaf, taraph taraf,
+kaaphi kaafi, haphta hafta, haphte hafte, saphalta safalta, saphal safal, saphed safed, sirph sirf,
+vaapas wapas, vaala wala, vaali wali, vaale wale, vaalon walon, valon walon, vaqt waqt, pahle pehle,
+pahla pehla, pahli pehli, pichhla pichla, pichhli pichli, pichhle pichle, pichhale pichle,
+agala agla, agale agle, agali agli, puchha poocha, puchho poocho, chaay chai, gaanv gaon,
+baahar bahar, raasta rasta, raaste raste, khaana khana, baazaar bazaar, kitaab kitab,
+kitaaben kitabein, sidha seedha, sidhe seedhe, jaenge jayenge, jaega jayega,
+jaegi jayegi, aaenge aayenge, aaega aayega, aaegi aayegi, gae gaye, padhate padhte, padhati padhti,
+rakhate rakhte, rakhati rakhti, chalate chalte, bolate bolte, samajhate samajhte
+`.trim().split(/,\s+/).map((pair) => pair.split(" ")));
 
 export function everydaySpelling(text: string): string {
   return text.replace(/[A-Za-z]+/g, (word) => {
     const lower = word.toLowerCase();
-    // "bataana" -> "batana"; short words such as "kaam" and "aaya" keep "aa".
-    const spelled = everyday[lower]
-      ?? ((lower.match(/[aeiou]+/g) ?? []).length > 1 ? lower.replace(/(?<=[a-z])aa/g, "a") : lower);
+    // "bataana" -> "batana"; the first syllable keeps "aa", as in "jaana" and "baarish".
+    const spelled = everyday[lower] ?? lower.replace(/(?<=[aeiou][a-z]*)aa/g, "a");
     if (spelled === lower) return word;
     return word[0] === lower[0] ? spelled : spelled[0].toUpperCase() + spelled.slice(1);
   });

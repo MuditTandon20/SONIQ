@@ -6,11 +6,13 @@ The owner spoke Hindi to the demo and got Urdu script or an English translation.
 
 **Models.** Hindi and Hinglish both use Oriserve's Apache-2.0 fine-tunes, which write Roman script: Swift (whisper-base size) or Apex (large-v3-turbo size). The language picker chooses the weights, so a visitor cannot pair Hindi with a model that writes another script. The ONNX files are community conversions at pinned commits; the browser does not check their hashes. Their accuracy was measured, not assumed ([BENCHMARKS](BENCHMARKS.md)).
 
+**Choice of model.** The home screen shows Fast and Accurate with their download sizes. On the owner's 30 new sentences, Accurate roughly halved the word errors in all three languages. Fast stays the default, because 606 MB is a lot to ask of a visitor.
+
 **WebGPU.** Apex took over five times the audio length on the CPU, so it runs only on WebGPU with 16-bit support, and the page says so when that is missing. This replaces the CPU-only runtime from D20: the runtime download grows from 14 MB to 27 MB before compression.
 
-**Text.** Silent edges are trimmed, because Swift lost words after an opening silence. The models spell by strict transliteration (`chaahie`), so `web/speech.ts` applies everyday spellings (`chahiye`) with a fixed word list and one vowel rule. It never adds or removes words, and "Original" shows the model's own text. It can respell a rare English word that matches the list, such as "lie".
+**Text.** Silent edges are trimmed, because Swift lost words after an opening silence. The models spell by strict transliteration (`chaahie`), so `web/speech.ts` applies everyday spellings (`chahiye`) with a fixed word list and one vowel rule. The list was extended after the owner voice test. It never adds or removes words, and "Original" shows the model's own text. It can respell a rare English word that matches the list, such as "lie".
 
-**Microphone.** Browser noise suppression and echo cancellation are now off, because call-style processing can swallow a first word. The effect has not been measured on a physical microphone.
+**Microphone.** Browser noise suppression and echo cancellation are now off, because call-style processing can swallow a first word. On the owner's microphone the setting made no difference to the total errors.
 
 **Not changed.** The Windows app still writes Devanagari for Hindi with the Whisper models; Hinglish Prime (D19) is its Roman-script option.
 
