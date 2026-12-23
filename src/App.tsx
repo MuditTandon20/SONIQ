@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { weightsFor } from "../web/models";
 
 export type Settings = {
   model: string;
@@ -22,7 +23,7 @@ const languages: Record<string, string> = web
   ? { en: "English", hi: "Hindi", hinglish: "Hinglish" }
   : { auto: "Auto-detect", en: "English", hi: "Hindi", hinglish: "Hinglish" };
 const models: Record<string, string> = web
-  ? { fast: "Fast · small download", accurate: "Accurate · larger download" }
+  ? { fast: "Fast", accurate: "Accurate" }
   : {
       tiny: "Tiny · lighter",
       base: "Base · balanced",
@@ -296,10 +297,11 @@ export function App() {
   function setting<K extends keyof Settings>(key: K, value: Settings[K]) {
     if (settings) setDraft({ ...settings, [key]: value });
   }
-  // Demo only: the home screen switches language without opening Preferences.
-  async function chooseLanguage(language: string) {
-    if (!saved || saved.language === language) return;
-    const next = { ...saved, language };
+  // Demo only: the home screen switches language and model without opening Preferences.
+  async function choose(change: Partial<Settings>) {
+    if (!saved) return;
+    const next = { ...saved, ...change };
+    if (next.language === saved.language && next.model === saved.model) return;
     setSettings(next);
     setDraft(null);
     await action("save_settings", { settings: next });
@@ -376,9 +378,11 @@ export function App() {
             <section className="stage" aria-label="Voice recording">
               <div className="stage-inner">
                 <div className="stage-copy">
-                  <span className="engine-name">
-                    {settings ? models[settings.model] ?? settings.model : "…"}
-                  </span>
+                  {web ? null : (
+                    <span className="engine-name">
+                      {settings ? models[settings.model] ?? settings.model : "…"}
+                    </span>
+                  )}
                   <h1 key={view.phase}>
                     {active
                       ? "Listening to you…"
@@ -402,9 +406,23 @@ export function App() {
                           key={code}
                           aria-pressed={settings.language === code}
                           disabled={pending || (view.phase !== "ready" && view.phase !== "error")}
-                          onClick={() => void chooseLanguage(code)}
+                          onClick={() => void choose({ language: code })}
                         >
                           {label}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                  {web && settings ? (
+                    <div className="language-picker" role="group" aria-label="Speech model">
+                      {Object.entries(models).map(([code, label]) => (
+                        <button
+                          key={code}
+                          aria-pressed={settings.model === code}
+                          disabled={pending || (view.phase !== "ready" && view.phase !== "error")}
+                          onClick={() => void choose({ model: code })}
+                        >
+                          {label} · {weightsFor(code, settings.language).megabytes} MB
                         </button>
                       ))}
                     </div>
@@ -438,7 +456,7 @@ export function App() {
                         disabled={pending}
                         onClick={() =>
                           // The clip is English speech.
-                          void chooseLanguage("en").then(() => action("sample"))
+                          void choose({ language: "en" }).then(() => action("sample"))
                         }
                       >
                         {settings?.language === "en" ? "Transcribe a sample clip" : "Try the English sample"}

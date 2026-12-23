@@ -173,6 +173,28 @@ Of Apex's 23 word errors on the owner clips, 14 are in the first one or two word
 
 Limits: the everyday spelling list was written after seeing these 12 clips, so 25.2% and 14.5% are likely optimistic for new speech. It is one speaker, one microphone and 159 reference words. Demo `base` (the "Fast" English choice) was not scored in this form; its desktop row above is 11.82%. No result here is close to zero error.
 
+## Owner voice test, three languages - 2026-12-23
+
+The owner read 30 new sentences (10 each in Hinglish, Hindi and English) into the laptop microphone through a local recording page. Each sentence was captured twice at once: with the browser's noise suppression and echo cancellation off (the demo's setting) and on. None of the sentences had been used before. Recordings and reports stay out of Git. Models and settings are those of the section above; `base` ran as the desktop's INT8 CTranslate2 file, not the demo's ONNX file.
+
+Processing off, everyday spelling as now shipped:
+
+| Language | Words | Fast | Accurate |
+| --- | ---: | ---: | ---: |
+| English | 107 | 7.5% (`base`) | 3.7% (`small`; Apex also 3.7%) |
+| Hindi | 94 | 20.2% (Swift) | **9.6%** (Apex) |
+| Hinglish | 112 | 28.6% (Swift) | **13.4%** (Apex) |
+
+How to read this:
+
+- **Spelling.** The spelling list was extended after seeing these transcripts, so the Hindi and Hinglish figures are optimistic for new speech. With the earlier list, Apex scored 25.5% on Hindi and 17.9% on Hinglish, and Swift 35.1% and 33.0%. That difference is spelling, not recognition.
+- **Repeats.** In three clips both Hinglish models wrote an extra repeated phrase, and two of those clips are longer than their sentence needs, so the owner probably restarted. The references were not changed. Those words count as errors.
+- **Microphone processing.** Off gave 55 word errors in total for Swift and `small`, on gave 55. The setting stays off.
+- **Openings.** Apex got the first word of every Hindi and Hinglish clip right, unlike the 12 earlier recordings. Those had digital silence before speech, which a noise gate would leave.
+- **Speed.** Apex took 14 to 129 s per clip here, with other work on the same graphics chip. This is not an isolated timing.
+
+One speaker, one microphone, and 94 to 112 words per language: one word is about one percentage point.
+
 ## Reproduce current settings
 
 With the fixtures already prepared and models cached:

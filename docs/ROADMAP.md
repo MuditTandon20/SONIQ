@@ -2,7 +2,7 @@
 
 ## Roman-script Hindi and Hinglish in the demo - 2026-12-23
 
-The demo now has English, Hindi and Hinglish buttons, and writes Hindi speech in English letters ([D21](DECISIONS.md), [BENCHMARKS](BENCHMARKS.md)). An owner clip played through a synthetic microphone was transcribed end to end with Swift, and the English sample still worked. A physical microphone was not used. Next: collect new owner clips that the spelling list has not seen, and consider Apex for the Windows app.
+The demo now has English, Hindi and Hinglish buttons, and writes Hindi speech in English letters ([D21](DECISIONS.md), [BENCHMARKS](BENCHMARKS.md)). An owner clip played through a synthetic microphone was transcribed end to end with Swift, and the English sample still worked. The owner then recorded 30 new sentences on a physical microphone through a separate local page; results are in [BENCHMARKS](BENCHMARKS.md). The demo page itself has not been checked with a physical microphone by the developer. Next: consider Apex for the Windows app.
 
 ## Theme and browser demo - 2026-12-23
 
