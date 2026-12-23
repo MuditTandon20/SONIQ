@@ -19,10 +19,10 @@ export type Settings = {
 // parts of the app that a web page can really do.
 const web = import.meta.env.MODE === "web";
 const languages: Record<string, string> = web
-  ? { en: "English", hi: "Hindi" }
+  ? { en: "English", hi: "Hindi", hinglish: "Hinglish" }
   : { auto: "Auto-detect", en: "English", hi: "Hindi", hinglish: "Hinglish" };
 const models: Record<string, string> = web
-  ? { tiny: "Tiny · 44 MB", base: "Base · 80 MB" }
+  ? { fast: "Fast · small download", accurate: "Accurate · larger download" }
   : {
       tiny: "Tiny · lighter",
       base: "Base · balanced",
@@ -296,6 +296,14 @@ export function App() {
   function setting<K extends keyof Settings>(key: K, value: Settings[K]) {
     if (settings) setDraft({ ...settings, [key]: value });
   }
+  // Demo only: the home screen switches language without opening Preferences.
+  async function chooseLanguage(language: string) {
+    if (!saved || saved.language === language) return;
+    const next = { ...saved, language };
+    setSettings(next);
+    setDraft(null);
+    await action("save_settings", { settings: next });
+  }
   const transcript = original ? view.raw_text : view.text;
   const active = view.phase === "recording";
   const metrics = active ? [] : transcriptMetrics(view, transcript);
@@ -387,6 +395,20 @@ export function App() {
                   <p className="engine-message" role="status">
                     {view.message}
                   </p>
+                  {web && settings ? (
+                    <div className="language-picker" role="group" aria-label="Language you will speak">
+                      {Object.entries(languages).map(([code, label]) => (
+                        <button
+                          key={code}
+                          aria-pressed={settings.language === code}
+                          disabled={pending || (view.phase !== "ready" && view.phase !== "error")}
+                          onClick={() => void chooseLanguage(code)}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
                   <div className="stage-actions">
                     {active ? (
                       <>
@@ -414,9 +436,12 @@ export function App() {
                       <button
                         className="button"
                         disabled={pending}
-                        onClick={() => void action("sample")}
+                        onClick={() =>
+                          // The clip is English speech.
+                          void chooseLanguage("en").then(() => action("sample"))
+                        }
                       >
-                        Transcribe a sample clip
+                        {settings?.language === "en" ? "Transcribe a sample clip" : "Try the English sample"}
                       </button>
                     ) : null}
                     {view.phase === "error" ? (
@@ -599,6 +624,10 @@ export function App() {
                       <option value={code} key={code}>{label}</option>
                     ))}
                   </select>
+                  {web ? (
+                    <small>Accurate downloads 252 MB for English, or 606 MB for
+                      Hindi and Hinglish, which also needs WebGPU graphics.</small>
+                  ) : null}
                   {settings.model === "hinglish-prime" ? (
                     <small>Writes Hindi-English speech in Roman script. A 3.1 GB
                       download that needs about 3.5 GB of free memory, and on a
@@ -617,6 +646,8 @@ export function App() {
                   </select>
                   <small>{settings.model === "hinglish-prime"
                     ? "Hinglish Prime always writes Roman-script Hinglish, so this setting is not used."
+                    : web && settings.language !== "en"
+                    ? "Writes what you say in English letters, for example “kal meeting hai”."
                     : settings.language === "hinglish"
                     ? "For mixed Hindi and English. Review script and English spellings."
                     : settings.language === "hi" ? "Hindi in Devanagari. Review names and numbers."
