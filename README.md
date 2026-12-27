@@ -79,7 +79,7 @@ Close the running SONIQ desktop app before packaging, and wait for packaging to 
 npm run package
 ```
 
-This packages the speech worker with PyInstaller and creates a per-user NSIS installer under `src-tauri\target\release\bundle\nsis`. Model weights are downloaded separately; they are not embedded or committed. WebView2 installation may require a download if the Windows runtime is missing. Local builds are unsigned, so Windows may show an unknown-publisher warning. Published installers are on the [releases page](https://github.com/MuditTandon20/SONIQ/releases); they are unsigned too.
+This packages the speech worker with PyInstaller and creates a per-user NSIS installer under `src-tauri\target\release\bundle\nsis`. Model weights are downloaded separately; they are not embedded or committed. WebView2 installation may require a download if the Windows runtime is missing. Local builds are unsigned, so Windows may show an unknown-publisher warning. No ready-made installer is published; build it from this source.
 
 The installed resource directory includes `LICENSE` and `THIRD_PARTY_NOTICES.md` alongside the bundled worker. The folder `licenses` holds the licence texts of the bundled libraries, and the installer shows its terms first. The developer collected them; no lawyer has reviewed them.
 

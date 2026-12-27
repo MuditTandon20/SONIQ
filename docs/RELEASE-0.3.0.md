@@ -1,5 +1,7 @@
 # SONIQ 0.3.0 for Windows
 
+> Draft. No installer is published. To use SONIQ, build it from the source as the [README](../README.md) describes.
+
 Speak in any app and the text appears where your cursor is. English, Hindi and Hinglish; Hindi is written in English letters. Speech is recognized on your computer and never uploaded.
 
 ## Use it

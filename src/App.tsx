@@ -354,9 +354,6 @@ export function App() {
             WhatsApp, ChatGPT or any other text box.
           </span>
           <span className="demo-links">
-            <a href="https://github.com/MuditTandon20/SONIQ/releases/latest">
-              Download for Windows
-            </a>
             <a href="https://github.com/MuditTandon20/SONIQ">Source code</a>
           </span>
         </div>
