@@ -39,9 +39,21 @@ jaegi jayegi, aaenge aayenge, aaega aayega, aaegi aayegi, gae gaye, padhate padh
 rakhate rakhte, rakhati rakhti, chalate chalte, bolate bolte, samajhate samajhte
 `.trim().split(/,\s+/).map((pair) => pair.split(" ")));
 
+// The models spell English correctly, so a word that is also English ("lie", "ham") or a
+// double "aa" ("bazaar", "Isaac") is respelled only next to one of these Hindi words.
+const hindi = new Set([...`
+hai hain hoon tha thi aur nahi nahin kya kyon ka ke ko ki mein bhi toh yah yeh vah woh mera meri mere
+mujhe tum aap aapka aapke aapko apna apne apni uska uske iska iske unka unke kar karo karna karke
+karte karta karti raha rahe rahi gaya gaye gayi liye abhi bahut kuch kuchh phir lekin agar jaldi
+`.trim().split(/\s+/), ...Object.keys(everyday).filter((word) => !["lie", "ham"].includes(word))]);
+
 export function everydaySpelling(text: string): string {
-  return text.replace(/[A-Za-z]+/g, (word) => {
+  if (!text.match(/[A-Za-z]+/g)?.some((word) => hindi.has(word.toLowerCase()))) return text;
+  // Links, addresses and file names stay whole; other words are looked at one by one.
+  return text.replace(/\S*[/\\@_]\S*|[A-Za-z]+/g, (word) => {
     const lower = word.toLowerCase();
+    // "IaaS" and "AAA" are names, not Hindi. This also passes over links.
+    if (word.slice(1) !== lower.slice(1) || /[^A-Za-z]/.test(word)) return word;
     // "bataana" -> "batana"; the first syllable keeps "aa", as in "jaana" and "baarish".
     const spelled = everyday[lower] ?? lower.replace(/(?<=[aeiou][a-z]*)aa/g, "a");
     if (spelled === lower) return word;

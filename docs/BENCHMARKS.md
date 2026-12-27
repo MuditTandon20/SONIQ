@@ -195,6 +195,32 @@ How to read this:
 
 One speaker, one microphone, and 94 to 112 words per language: one word is about one percentage point.
 
+## Windows app models on the owner's clips - 2026-12-25
+
+The same 30 recordings as above (processing off), through the desktop recognition code: CTranslate2 INT8 on the CPU, beam 5, silence filter on, everyday spelling. The spelling list had already been extended after seeing these clips, so the Hindi and Hinglish figures are optimistic for new speech.
+
+| Model | English | Hindi | Hinglish | Median time per sentence |
+| --- | ---: | ---: | ---: | ---: |
+| `hinglish-swift` | 3.7% | 17.0% | 28.6% | 0.8 s |
+| `hinglish-apex` | 3.7% | **7.4%** | **15.2%** | about 7 s at first, see below |
+
+- Swift ran through the desktop worker itself. The Hindi and Hinglish clips had the owner's two terminology hints set; without them Hindi was 16.0% and Hinglish the same.
+- The first Apex clips took 6.8 to 8.6 s. Compilers then started on the same laptop and the median over all 30 clips became 31.7 s, so its speed was not measured in isolation.
+- Clips last 3 to 8 s. One word is about one percentage point.
+
+### Reading WAV without FFmpeg
+
+The packaged engine reads its own recordings with NumPy instead of FFmpeg ([D24](DECISIONS.md)). Swift, the same 20 Hindi and Hinglish clips, one loaded model:
+
+| Audio | Hindi | Hinglish |
+| --- | ---: | ---: |
+| FFmpeg | 16.0% | 28.6% |
+| FFmpeg, clip delayed by 1 ms | 29.8% | 28.6% |
+| FFmpeg, clip delayed by 5 ms | 20.2% | 27.7% |
+| NumPy | 19.1% | 29.5% |
+
+A delay nobody could hear moves the result more than the new reader does. Differences of a few points on ten sentences, here and in the tables above, are therefore noise, not evidence that one setting is better.
+
 ## Reproduce current settings
 
 With the fixtures already prepared and models cached:

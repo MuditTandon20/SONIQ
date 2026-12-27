@@ -1,0 +1,94 @@
+/* Floating bar. main.tsx sets .bar-page on <html> in the bar window only. Colours come
+   from style.css. The window sizes that these pills must fit are in src-tauri/src/bar.rs. */
+:root.bar-page {
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+  /* The vermilion of style.css, light enough to read on wine: open microphone and errors. */
+  --live-bright: #ff6a4f;
+}
+.bar {
+  height: 100vh;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 6px 6px;
+  font-size: 13px;
+  line-height: 1;
+  cursor: default;
+}
+.bar svg { width: 14px; height: 14px; flex: none; }
+.bar-spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Opaque with a light rim, so it reads the same on a white page and a dark one. */
+.bar-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--wine-deep);
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgb(255 211 201 / .38), 0 1px 4px rgb(0 0 0 / .4);
+  forced-color-adjust: none;
+}
+button.bar-pill:hover { background: var(--wine); }
+.bar button:focus-visible { outline: 2px solid var(--coral); outline-offset: -3px; }
+.bar-text { min-width: 0; padding: 3px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Ready: a plain see-through line. Pointing at it unfolds the words, inside an unchanged window. */
+.bar-ready { position: relative; gap: 0; min-width: 56px; height: 7px; padding: 0; font-size: 12px; opacity: .45; box-shadow: inset 0 0 0 1px rgb(255 211 201 / .8), 0 1px 4px rgb(0 0 0 / .4); transition: height .18s, padding .18s, opacity .18s, background .18s, box-shadow .18s; }
+/* Easier to point at than the line itself. */
+.bar-ready::before { content: ""; position: absolute; inset: -14px -12px -6px; }
+.bar-ready svg { width: 0; height: 13px; opacity: 0; transition: width .18s, margin .18s, opacity .18s; }
+.bar-more { flex: none; display: inline-grid; grid-template-columns: 0fr; height: 100%; align-items: center; overflow: hidden; opacity: 0; transition: grid-template-columns .18s ease-out, opacity .18s; }
+.bar-more span { overflow: hidden; white-space: pre; padding: 3px 0; }
+.bar-idle:hover .bar-ready, .bar-ready:focus-visible { height: 32px; padding: 0 11px 0 9px; opacity: 1; box-shadow: inset 0 0 0 1px rgb(255 211 201 / .38), 0 1px 4px rgb(0 0 0 / .4); }
+.bar-idle:hover .bar-ready svg, .bar-ready:focus-visible svg { width: 13px; margin-right: 6px; opacity: 1; }
+.bar-idle:hover .bar-more, .bar-ready:focus-visible .bar-more { grid-template-columns: 1fr; opacity: 1; }
+.bar-idle { display: flex; align-items: flex-end; min-width: 0; max-width: 100%; }
+.bar-open { flex: none; justify-content: center; width: 0; padding: 0; opacity: 0; overflow: hidden; color: var(--blush); transition: width .18s ease-out, margin .18s ease-out, opacity .18s; }
+.bar-idle:hover .bar-open, .bar-open:focus-visible { width: 32px; margin-left: 4px; opacity: 1; }
+.bar-open:hover { color: #fff; }
+
+/* Recording and transcribing share one width: the pill stays put while you wait. */
+.bar-wide { width: 100%; padding: 0 4px; gap: 2px; }
+.bar-cancel {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--blush);
+}
+.bar-cancel:hover { background: var(--wine-line); color: #fff; }
+.bar-stop {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  padding: 0 8px 0 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  color: #fff;
+}
+.bar-stop:hover { background: var(--wine-lift); }
+.bar-wave { flex: 1; display: flex; align-items: center; justify-content: space-between; height: 22px; }
+.bar-wave i { width: 2.5px; height: 100%; border-radius: 2px; background: var(--live-bright); transition: transform .1s linear; }
+.bar-time { min-width: 27px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bar-square { flex: none; width: 10px; height: 10px; border-radius: 2.5px; background: #fff; }
+.bar-working { flex: 1; display: flex; align-items: center; justify-content: center; gap: 9px; margin-right: 28px; }
+.bar-spinner { flex: none; width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--wine-line); border-top-color: var(--coral); animation: spin 1.1s linear infinite; }
+
+.bar-failure { color: var(--live-bright); }

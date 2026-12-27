@@ -37,7 +37,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
-.masthead :focus-visible, .stage :focus-visible, .indicator :focus-visible { outline-color: var(--coral); }
+.masthead :focus-visible, .stage :focus-visible { outline-color: var(--coral); }
 
 .app-shell { min-height: 100vh; background: var(--ground); overflow-x: clip; }
 
@@ -85,6 +85,7 @@ nav.on-settings:before { transform: translateX(100%); }
   line-height: 1.5;
 }
 .demo-banner a { color: inherit; font-weight: 650; }
+.demo-links { display: flex; gap: 20px; }
 .alerts { padding: 14px 24px 0; max-width: 1228px; margin: auto; }
 .alerts .alert { animation: rise .4s cubic-bezier(.2, .8, .3, 1) both; }
 
@@ -303,23 +304,16 @@ select, input:not([type="checkbox"]), .vocabulary-label textarea {
 .settings-actions { display: flex; gap: 10px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 22px; margin-top: 24px; }
 .settings-note { font-size: 13px; line-height: 1.6; color: var(--muted); margin: 18px 0 0; }
 
-/* Floating recording indicator */
-.indicator { height: 76px; display: flex; align-items: center; gap: 13px; padding: 15px 20px; background: var(--wine); color: #fff; }
-.indicator strong { font-size: 14px; font-weight: 600; }
-.indicator small { font-size: 12px; display: block; color: var(--blush); margin-top: 3px; }
-.indicator > .status-dot { height: 11px; width: 11px; background: var(--coral); }
-.indicator > .status-dot.active { background: #ff6a4f; }
-.icon-button {
+.quit-button {
+  margin-left: 14px;
+  padding: 6px 12px;
   border: 1px solid var(--wine-line);
-  background: var(--wine-lift);
-  color: white;
-  border-radius: 9px;
-  width: 30px;
-  height: 30px;
-  font-size: 20px;
-  line-height: 1;
-  margin-left: auto;
+  border-radius: 99px;
+  background: none;
+  color: inherit;
+  font-size: 13px;
 }
+.quit-button:hover { background: var(--wine-lift); }
 
 @keyframes pulse { 50% { opacity: .35; } }
 @keyframes spin { to { rotate: 360deg; } }

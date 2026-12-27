@@ -53,18 +53,49 @@ def record(path: Path, seconds: float, device: int | None = None) -> dict:
     return {"path": str(path), "sample_rate": rate, "seconds": round(rate * seconds) / rate}
 
 
-def load_audio(path: Path) -> np.ndarray:
-    """PyAV (via faster-whisper) decodes, mixes to mono, and resamples to 16 kHz."""
-    from faster_whisper.audio import decode_audio
+def resample(audio: np.ndarray, rate: int, wanted: int = 16000) -> np.ndarray:
+    """Change the sample rate by cutting the spectrum; exact for the bounded clips used here."""
+    if rate == wanted:
+        return audio
+    # Whole seconds keep the transform fast, and the spare silence keeps the clip's end from
+    # wrapping round into its start.
+    seconds = math.ceil(audio.size / rate) + 1
+    spectrum = np.fft.rfft(audio, seconds * rate)[:seconds * wanted // 2 + 1]
+    # Fade out the top 5% instead of cutting sharply, which would ring.
+    limit = min(rate, wanted) * seconds // 2 + 1
+    fade = limit // 20
+    spectrum[limit - fade:limit] *= np.linspace(1, 0, fade)
+    result = np.fft.irfft(spectrum, seconds * wanted) * (wanted / rate)
+    return result[:round(audio.size * wanted / rate)].astype(np.float32)
 
+
+def read_recording(path: Path) -> np.ndarray | None:
+    """Samples of a mono 16-bit WAV, the format SONIQ records; None for any other file."""
+    try:
+        with wave.open(str(path), "rb") as source:
+            if source.getnchannels() != 1 or source.getsampwidth() != 2:
+                return None
+            rate, data = source.getframerate(), source.readframes(source.getnframes())
+    except (wave.Error, EOFError):
+        return None
+    samples = np.frombuffer(data[:len(data) // 2 * 2], "<i2").astype(np.float32) / 32768
+    return resample(samples, rate) if samples.size else samples
+
+
+def load_audio(path: Path) -> np.ndarray:
+    """Own recordings are read directly; PyAV (via faster-whisper) decodes everything else."""
     if not path.is_file():
         raise ValueError(f"Audio file does not exist: {path}")
     if path.stat().st_size == 0:
         raise ValueError(f"Audio file is empty: {path}")
-    try:
-        audio = decode_audio(str(path), sampling_rate=16000)
-    except (ValueError, RuntimeError, OSError) as exc:
-        raise ValueError(f"Cannot decode audio {path}: {exc}") from exc
+    audio = read_recording(path)
+    if audio is None:
+        from faster_whisper.audio import decode_audio
+
+        try:
+            audio = decode_audio(str(path), sampling_rate=16000)
+        except (ValueError, RuntimeError, OSError) as exc:
+            raise ValueError(f"Cannot decode audio {path}: {exc}") from exc
     if audio.size == 0 or not np.isfinite(audio).all():
         raise ValueError(f"Audio contains no valid samples: {path}")
     return audio

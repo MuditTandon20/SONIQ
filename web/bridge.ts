@@ -9,7 +9,7 @@ const LIMIT_SECONDS = 120;
 
 let settings: Settings = {
   model: "fast", compute_type: "int8", language: "en", microphone: "", shortcut: "",
-  mode: "verbatim", remove_fillers: false, auto_insert: false, vad: false,
+  mode: "verbatim", remove_fillers: false, auto_insert: false, show_bar: false, vad: false,
   live_preview: false, terminology: "",
 };
 let view: View = {

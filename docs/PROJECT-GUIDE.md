@@ -7,10 +7,10 @@ SONIQ ek Windows dictation app hai. Tum microphone button dabate ho, bolte ho, p
 Maan lo tum bolte ho “कल meeting है”. Preferences mein Hinglish choose karo, phir Save karo.
 
 1. **Start.** React ka button Rust ko recording shuru karne ka message bhejta hai. Global shortcut se bhi yahi flow shuru hota hai. Shortcut wale flow mein, agar insertion on hai, Rust pehle focused field ki identity leta hai.
-2. **Capture.** Rust Windows input device kholta hai. Stereo input ke channels ko mila kar mono samples banata hai. Recording indicator dikhta hai. Preferred headset missing ho to app Windows ka current default use karta hai. Agli recording mein headset dobara check hota hai.
+2. **Capture.** Rust Windows input device kholta hai. Stereo input ke channels ko mila kar mono samples banata hai. Screen ke neeche chhoti bar awaaz ka level dikhati hai. Preferred headset missing ho to app Windows ka current default use karta hai. Agli recording mein headset dobara check hota hai.
 3. **Stop.** Button ya shortcut release par Rust capture band karta hai aur is session ke temporary folder mein WAV banata hai. Recording ki limit 120 seconds hai. WAV mein sound ke samples aur unka sample rate hota hai.
 4. **Recognize.** Rust worker ko ek JSON line bhejta hai. Python WAV ko mono 16 kHz mein decode karta hai. Iska matlab har second 16,000 audio samples. Whisper ke multilingual weights se faster-whisper words predict karta hai. Model ko har sentence par dobara load karne ki zarurat nahi hoti.
-5. **Review.** Worker original text aur selected cleanup mode ka text bhejta hai. Rust session number check karta hai aur React result dikhata hai. Copy tabhi clipboard likhta hai jab tum button dabate ho. Opt-in insertion original field ko dobara verify karta hai.
+5. **Review.** Worker original text aur selected cleanup mode ka text bhejta hai. Rust session number check karta hai aur React result dikhata hai. Insertion original field ko dobara verify karta hai, clipboard thodi der udhaar leta hai, paste karta hai aur purana clipboard wapas rakhta hai.
 6. **Finish.** App temporary session directory release karta hai. Agli recording purana preview replace karti hai. CLI ka `record` command alag hai: uska purpose tumhare diye path par WAV rakhna hai.
 
 ## Source kahan padhein
@@ -40,7 +40,7 @@ React controls aur transcript render karta hai. Rust ko Windows shortcut, microp
 Weights load karna startup cost hai. Worker model ko memory mein rakhta hai aur multiple recordings serve karta hai. Isse repeat loading bachti hai, lekin app open rehne tak model RAM use karta hai. Worker fail ho to desktop reload offer karta hai.
 
 **4. Hindi, English aur Hinglish mein difference kaise handle kiya?**  
-English mode English language select karta hai. Hindi mode Devanagari output guide karta hai. Hinglish mein ek hi sentence mein languages switch hoti hain. Model ka output script aur English spelling reference se compare karte hain. Auto-detect short clips mein dominant language chun sakta hai. Latest tested settings aur scores [benchmark notes](BENCHMARKS.md) mein hain.
+English mode English language select karta hai. Default mode English, Hindi aur Hinglish teeno samajhta hai aur English letters mein likhta hai ([D22](DECISIONS.md)). Model ka output script aur English spelling reference se compare karte hain. Auto-detect short clips mein dominant language chun sakta hai. Latest tested settings aur scores [benchmark notes](BENCHMARKS.md) mein hain.
 
 **5. WER ko example se samjhao.**  
 Reference “send the blue file” hai. Output “send blue file” mein “the” missing hai. Ek deletion aur chaar reference words se WER 25% hai. Puri corpus mein substitutions, deletions aur insertions ka total sab reference words se divide hota hai. Extra words bahut aa jayein to WER 100% se upar bhi ja sakta hai.
@@ -61,7 +61,7 @@ Cancel session number badalta hai. Rust reply ka number current session se compa
 Notepad mein Windows ne input events accept kiye, lekin fixture mein actual characters galat the. Team ne target field ka final text compare karke issue pakda. Verified Notepad editor ke liye synchronous character delivery use hui. Browser input ka apna test hai. Exact observations [challenge log](CHALLENGES.md) mein hain.
 
 **11. Security ke kaun se trade-offs hain?**  
-Model weights ka download explicit hai. Transcript ko code ki tarah run karne ka koi feature nahi hai. Auto insertion default off hai. Windows focus check aur actual input ko ek atomic operation mein combine nahi karta. Sensitive text ke liye preview aur manual copy available hain. Copy ke baad clipboard Windows manage karta hai.
+Model weights ka download explicit hai. Transcript ko code ki tarah run karne ka koi feature nahi hai. Auto insertion default on hai, aur Preferences se band ho sakta hai. Windows focus check aur actual input ko ek atomic operation mein combine nahi karta. Sensitive text ke liye preview aur manual copy available hain. Copy ke baad clipboard Windows manage karta hai.
 
 **12. Kaise decide karoge ki next model ship karna hai?**  
 Same licensed recordings, references, normalization aur decoding settings par compare karo. Har language ka WER, latency aur resource cost dekho. Settings choose karne ke baad naye speakers ke untouched examples par confirm karo. Model ya prompt ko numbers dekh kar select kiya ho to usi set ko final independent proof mat bolo.

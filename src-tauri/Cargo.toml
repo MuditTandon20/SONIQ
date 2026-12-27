@@ -1,6 +1,6 @@
 [package]
 name = "soniq"
-version = "0.2.0"
+version = "0.3.0"
 description = "Private, local Windows dictation"
 edition = "2021"
 license = "MIT"
@@ -16,7 +16,7 @@ serde_json = "1"
 cpal = "=0.15.3"
 hound = "3.5"
 tempfile = "3"
-windows = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_UI_Accessibility", "Win32_System_Com", "Win32_System_Ole", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading", "Win32_System_JobObjects", "Win32_System_DataExchange", "Win32_System_Memory"] }
+windows = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_UI_Accessibility", "Win32_System_Com", "Win32_System_Ole", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading", "Win32_System_JobObjects", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_StationsAndDesktops"] }
 
 [profile.release]
 strip = true

@@ -7,7 +7,7 @@ import sys
 
 from .asr import Transcriber
 from .models import MODELS
-from .text import MODES, clean_text
+from .text import MODES, clean_text, everyday_spelling
 
 
 MAX_COMMAND_BYTES = 65536
@@ -79,7 +79,10 @@ def serve(source, destination, *, allow_download=False):
                                            hotwords=hotwords,
                                            beam_size=1 if command == "preview" else 5)
                 result["raw_text"] = result["text"]
-                result["text"] = clean_text(result["raw_text"], mode, remove_fillers)
+                text = result["raw_text"]
+                if MODELS[configuration[0]].get("everyday_spelling"):
+                    text = everyday_spelling(text)
+                result["text"] = clean_text(text, mode, remove_fillers)
                 result["event"] = "partial" if command == "preview" else "transcript"
             else:
                 raise ValueError("Unknown speech worker command.")

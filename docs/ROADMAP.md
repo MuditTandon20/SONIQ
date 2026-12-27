@@ -1,5 +1,17 @@
 # Roadmap
 
+## Dictation into any app - 2026-12-25 (resume here)
+
+Branch `windows-hinglish`, version 0.3.0. Hold Caps Lock in any app, speak English, Hindi or Hinglish, and the text is pasted there ([D22](DECISIONS.md), [D23](DECISIONS.md)). A small bar stays on screen.
+
+- On 2026-12-26 version 0.3.0 was installed on the owner's computer, in `%LOCALAPPDATA%\SONIQ`. The earlier preferences are beside the new ones as `settings-before-0.3.0.json`.
+- The installer remembers its last folder. `check-installer.ps1` left its Temp folder there, so the first installation landed in Temp; it was moved, and the script now restores the remembered folder. On 2026-12-25 that script also stopped once because Windows refused to start the uninstaller ("Access is denied"). The same uninstaller worked minutes later and again on 2026-12-26; the cause is unknown.
+- Checked: unit tests, strict Clippy, both page builds, and the packaged worker offline on ten owner recordings. A separate code review found eleven defects; ten were fixed. The eleventh is intended: someone who never saved preferences gets the new defaults.
+- Live on 2026-12-26 in the installed app: the owner held Caps Lock, spoke into a Bluetooth headset and confirmed that the right text arrived in the right place. At first nothing came, because Windows had that microphone muted at 0% volume; SONIQ now says so. Which apps the owner tried was not recorded. They want hold-to-talk only, not tap-to-start.
+- **Not checked yet:** WhatsApp, ChatGPT and Claude one by one; `scripts/check-native-insertion.ps1` with its new clipboard cases, which types and uses the clipboard and needs the computer to itself for a few minutes; downloading Swift or Apex from inside the app.
+- On 2026-12-27 the owner asked to publish. The licence texts of every bundled library were added ([notices](THIRD_PARTY_NOTICES.md)) and the installer now shows its terms first. The order is: push, run the installer workflow on a clean GitHub runner, merge to `master`, publish the release, then the demo page with its download link. See the [releases page](https://github.com/MuditTandon20/SONIQ/releases) for what is out.
+- The owner also asked to delete unused models. Show the list with sizes and wait for a clear yes.
+
 ## Roman-script Hindi and Hinglish in the demo - 2026-12-23
 
 The demo now has English, Hindi and Hinglish buttons, and writes Hindi speech in English letters ([D21](DECISIONS.md), [BENCHMARKS](BENCHMARKS.md)). An owner clip played through a synthetic microphone was transcribed end to end with Swift, and the English sample still worked. The owner then recorded 30 new sentences on a physical microphone through a separate local page; results are in [BENCHMARKS](BENCHMARKS.md). The demo page itself has not been checked with a physical microphone by the developer. Next: consider Apex for the Windows app.

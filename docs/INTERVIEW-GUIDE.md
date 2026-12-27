@@ -4,7 +4,7 @@ This guide describes the code as it is on 2026-12-02. Every number here comes fr
 
 ## 1. What SONIQ is, in one minute
 
-SONIQ is a Windows dictation app. You press a button (or hold **Ctrl+Space** in any app), speak, and release. SONIQ turns your speech into text **on your own computer**. Nothing is uploaded. You can copy the text, or let SONIQ type it into the text box you were using. That second option is off by default.
+SONIQ is a Windows dictation app. You hold **Caps Lock** in any app, speak, and release. SONIQ turns your speech into text **on your own computer** and writes it into the text box you were using. Nothing is uploaded, and it never presses Enter.
 
 It supports English, Hindi, Hinglish (Hindi and English mixed in one sentence) and automatic language detection. Hindi and Hinglish quality is still experimental, and the docs say so.
 
@@ -60,12 +60,12 @@ Key ideas:
 
 ## 4. What happens when you dictate one sentence
 
-1. **Start.** You click the mic or hold Ctrl+Space. If automatic insertion is on, Rust first records *which* text field was focused (window, process and UI Automation ID). It never reads the field's text.
+1. **Start.** You click the mic or hold Caps Lock. If automatic insertion is on, Rust first records *which* text field was focused (window, process and UI Automation ID). It never reads the field's text.
 2. **Choose the microphone.** Rust lists the inputs again for every recording. If your saved headset is plugged in it is used; otherwise the current Windows default is used. The saved preference is not overwritten, so plugging the headset back in works next time.
-3. **Capture.** A CPAL callback mixes the channels to mono 16-bit samples in a pre-allocated buffer. A small always-on-top indicator shows that the mic is live. The recording stops at 120 seconds whatever happens.
+3. **Capture.** A CPAL callback mixes the channels to mono 16-bit samples in a pre-allocated buffer. A small always-on-top bar shows that the mic is live and how loud you are. The recording stops at 120 seconds whatever happens.
 4. **Optional live preview.** Every 4 seconds, the last 12 seconds are sent for a quick, rough transcription (beam size 1). Only one preview can be in flight at a time. The preview is never typed anywhere.
 5. **Stop.** The stream closes and the samples are written to a temporary WAV in a per-session folder.
-6. **Recognize.** Python decodes and resamples the audio to 16 kHz mono with PyAV, then runs Whisper. For Hindi and Hinglish it passes a short fixed example sentence as a hint about the script. Optional Silero VAD skips silence.
+6. **Recognize.** Python reads the WAV and resamples it to 16 kHz with NumPy, then runs Whisper. For Hindi and Hinglish it passes a short fixed example sentence as a hint about the script. Optional Silero VAD skips silence.
 7. **Clean up (optional).** Verbatim is the default. Cleanup only fixes whitespace, can remove "um"/"uh", and can add paragraph breaks. Anything with digits, URLs, code or paths is left untouched. The original text is always kept.
 8. **Deliver.** You review the text and press Copy, or (if enabled) Rust re-checks the target field before **every character** it types. If focus changed, a modifier key is held, the field became a password box, or you cancelled, it stops.
 9. **Forget.** The temporary audio folder is deleted. There is no transcript history.
@@ -91,8 +91,8 @@ Key ideas:
 | Separate Python worker, not Python embedded in Rust | Reuse the Python ecosystem; crashes are isolated | Process supervision, an IPC protocol and a bundled runtime |
 | stdin/stdout NDJSON, not HTTP | No open port, nothing to secure on the network, easy to test | One request at a time; file paths instead of streamed audio |
 | Temporary WAV files, not sending audio bytes over the pipe | Simple, debuggable, small protocol messages | Audio briefly touches disk (deleted afterwards; not secure erase) |
-| Auto-insertion off by default | Windows can't check focus and type atomically | Users press Copy by default |
-| Per-character typing at 20 ms, synchronous `WM_CHAR` for Notepad | Whole-string `SendInput` corrupted real text in tests | Slow insertion of long texts (at most about 50 characters per second, before checks) |
+| Paste through a borrowed clipboard | Typing 20 ms per character was slow and could not carry line breaks | The clipboard must be restored; Windows still can't check focus and paste atomically |
+| Typing one character at a time as the fallback, synchronous `WM_CHAR` for Notepad | Whole-string `SendInput` corrupted real text in tests | Slow insertion of long texts (at most about 50 characters per second, before checks) |
 | Verbatim by default, no LLM rewrite | Don't silently change what the user said | Less polished output |
 | Rolling-window preview, not true streaming | Simple and bounded (one request, 12 s window) | Preview can change, and adds work |
 | Validate every input at boundaries | The worker and settings can't be tricked into downloads or bad states | A little more code |
@@ -126,7 +126,7 @@ Key ideas:
 
 - Hindi/Hinglish accuracy is far from production quality on the tested clips.
 - Several physical checks are still open: cancelling during recognition, shutting down mid-recording, and shortcut-to-Notepad insertion with real speech.
-- Not code-signed, not tested on a clean consumer machine, and the full third-party license audit is incomplete.
+- Not code-signed, not tested on a clean consumer machine, and the third-party licence inventory was made by the developer, not reviewed by a lawyer.
 - The preview is re-transcription, not true streaming, and there is no automatic end-of-speech detection.
 - Windows only, CPU only.
 
@@ -193,7 +193,7 @@ The desktop pre-allocates a buffer for exactly 120 seconds and stops there. Ther
 In layers. Real audio file decoding tests. Mocked microphone and model tests for failure paths. Device selection written as a pure function so it can be unit-tested. Real model integration runs with cached weights. Separate owner-guided physical microphone checks, recorded with their results. I never count a mocked test as proof that hardware works.
 
 **Q19. What security issues did you think about?**
-No network listener. Every worker input is validated before inference. Downloads need explicit permission. Transcripts are never executed and there is no transcript history. Strict Content Security Policy in the WebView. Minimal Tauri permissions. Password and read-only fields are refused. Multiline text is refused for insertion so a newline can't submit a form. Dependency scans: npm and pip-audit found nothing; the Rust audit report listed zero vulnerabilities but informational warnings for a few crates.
+No network listener. Every worker input is validated before inference. Downloads need explicit permission. Transcripts are never executed and there is no transcript history. Strict Content Security Policy in the WebView. Minimal Tauri permissions. Password and read-only fields are refused. Line breaks are pasted, never typed as Enter, so a newline cannot submit a form. Dependency scans: npm and pip-audit found nothing; the Rust audit report listed zero vulnerabilities but informational warnings for a few crates.
 
 **Q20. What did your code audit find?**
 Six real defects, for example a lost evaluation report, validation that ran after expensive inference, and a disk write while holding the global lock. Each was fixed with a test where possible, and the rest were checked by compilation and lint. The details are in CHALLENGES C17.
@@ -202,7 +202,7 @@ Six real defects, for example a lost evaluation report, validation that ran afte
 Three ways, all reproducible. A 15-run matrix (3 languages × tiny/base/small × beam 5/1) with `soniq evaluate --summary-only` gives WER, CER, real-time factor, median/p95 per clip, model load and peak RAM; `scripts/summarize-benchmarks.py` turns the reports into one table. A driver talks to the real worker over its pipe to measure what the desktop sees: English `small` returns a median 1.81 s per clip and the protocol adds about 20 ms. The app itself times stop-to-transcript for every dictation. Because laptop timing swings several times between runs, I alternate configurations and compare medians before trusting a speed result.
 
 **Q21. What would you do next?**
-Finish the physical acceptance checks. Build a consented, held-out Hinglish evaluation set. Compare the small model with larger ones and GPU on the same clips. Only then decide whether an LLM cleanup step or fine-tuning is worth its cost. Sign the installer and complete the license audit before any public release.
+Finish the physical acceptance checks. Build a consented, held-out Hinglish evaluation set. Compare the small model with larger ones and GPU on the same clips. Only then decide whether an LLM cleanup step or fine-tuning is worth its cost. Sign the installer so that Windows stops warning about it.
 
 **Q22. If you started again, what would you change?**
 I would make the UI-to-Rust state a typed enum shared through generated TypeScript types instead of strings like `"recording"`, and I'd set up the evaluation dataset on day one, because quality questions came up before I had data to answer them.

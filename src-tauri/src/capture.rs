@@ -113,6 +113,27 @@ where
     )
 }
 
+/// Loudness of the last tenth of a second for the bar: 0 at -55 dBFS or below, 1 at -10.
+pub fn level(samples: &[i16], rate: u32) -> f32 {
+    let recent = &samples[samples.len().saturating_sub(rate as usize / 10)..];
+    if recent.is_empty() {
+        return 0.;
+    }
+    let power = recent
+        .iter()
+        .map(|&sample| (sample as f32 / i16::MAX as f32).powi(2))
+        .sum::<f32>()
+        / recent.len() as f32;
+    ((10. * power.max(1e-10).log10() + 55.) / 45.).clamp(0., 1.)
+}
+
+/// A muted input still delivers samples, all zero or nearly so. Speech is hundreds of times
+/// louder than this limit of -60 dBFS. A shorter recording may end before a Bluetooth
+/// headset has switched its microphone on.
+pub fn is_silent(samples: &[i16], rate: u32) -> bool {
+    samples.len() >= rate as usize && samples.iter().all(|sample| sample.unsigned_abs() < 33)
+}
+
 pub fn save(path: &Path, rate: u32, samples: &[i16]) -> Result<(), String> {
     if samples.is_empty() {
         return Err("No audio was captured. Hold the shortcut a little longer.".into());
@@ -133,6 +154,27 @@ pub fn save(path: &Path, rate: u32, samples: &[i16]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn level_follows_only_the_last_tenth_of_a_second() {
+        let (quiet, loud) = (vec![0; 1000], vec![12_000; 100]);
+        assert_eq!(level(&[], 1000), 0.);
+        assert_eq!(level(&quiet, 1000), 0.);
+        assert_eq!(level(&[quiet.clone(), loud.clone()].concat(), 1000), 1.);
+        assert_eq!(level(&[loud, quiet].concat(), 1000), 0.);
+        let speech = level(&[1000; 100], 1000);
+        assert!((0.4..0.7).contains(&speech), "{speech}");
+    }
+
+    #[test]
+    fn a_muted_microphone_is_told_apart_from_quiet_speech() {
+        assert!(is_silent(&[0; 1000], 1000));
+        assert!(is_silent(&[-3; 1000], 1000));
+        assert!(!is_silent(&[0; 999], 1000));
+        let quiet_speech = [vec![0; 1000], vec![-300]].concat();
+        assert!(!is_silent(&quiet_speech, 1000));
+        assert!(!is_silent(&[i16::MIN; 1000], 1000));
+    }
+
     #[test]
     fn preferred_headset_falls_back_and_is_restored_after_reconnection() {
         let connected = || vec![("Laptop".into(), 1), ("Headset".into(), 2)].into_iter();

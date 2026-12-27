@@ -1,13 +1,15 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod bar;
 mod capture;
+mod hotkey;
 mod native;
 mod settings;
 mod worker;
 
 use serde::Serialize;
 use serde_json::{json, Value};
-use settings::Settings;
+use settings::{Settings, CAPS_LOCK};
 use std::{
     sync::{mpsc, Arc, Mutex},
     time::{Duration, Instant},
@@ -28,6 +30,10 @@ struct View {
     latency_seconds: Option<f64>,
     model_load_seconds: Option<f64>,
     inserted: bool,
+    /// Typing into the other app was tried and failed; the text waits for a copy.
+    not_typed: bool,
+    /// Measured microphone loudness while recording, 0 to 1.
+    level: f32,
 }
 
 impl Default for View {
@@ -43,6 +49,8 @@ impl Default for View {
             latency_seconds: None,
             model_load_seconds: None,
             inserted: false,
+            not_typed: false,
+            level: 0.,
         }
     }
 }
@@ -53,6 +61,15 @@ impl View {
         self.inference_seconds = None;
         self.latency_seconds = None;
     }
+
+    /// The view from before a tap, without announcing its outcome a second time.
+    fn after_tap(mut self) -> Self {
+        self.inserted = false;
+        if self.text.is_empty() {
+            self.clear_measurements();
+        }
+        self
+    }
 }
 
 struct Runtime {
@@ -61,29 +78,45 @@ struct Runtime {
     worker: Option<worker::Worker>,
     recording: Option<mpsc::Sender<bool>>,
     session: u64,
-    target: Option<native::Target>,
+    /// The field that had focus when recording started. Looking it up can take a moment
+    /// in web-based apps, so it runs beside the microphone instead of delaying it.
+    target: Option<mpsc::Receiver<Result<native::Target, String>>>,
+    talk_key: Option<hotkey::Listener>,
+    /// The session opened by the talk key and what was shown before it: a tap ends only its
+    /// own recording and must not cost the user the previous transcript.
+    key_press: Option<(u64, View)>,
+    key_down: bool,
+    /// The talk key went down while the last dictation was still being written.
+    key_waiting: bool,
+    /// The model is loaded and its process runs; a failed recording does not change that.
+    engine_ready: bool,
     session_dir: Option<Arc<tempfile::TempDir>>,
     preview_pending: bool,
     worker_generation: u64,
     stopped_at: Option<Instant>,
 }
 
+impl Runtime {
+    /// After a microphone or typing error the next key press may simply try again.
+    fn can_record(&self) -> bool {
+        self.engine_ready && ["ready", "error"].contains(&self.view.phase.as_str())
+    }
+}
+
 type Shared = Arc<Mutex<Runtime>>;
+
+/// Held while text goes to another app, so that quitting can wait for the clipboard.
+static INSERTING: Mutex<()> = Mutex::new(());
 
 fn emit(app: &tauri::AppHandle, state: &Runtime) {
     let _ = app.emit("state", &state.view);
-    let show = ["recording", "transcribing"].contains(&state.view.phase.as_str());
+    let phase = state.view.phase.clone();
+    let enabled = state.settings.show_bar;
     let handle = app.clone();
     // Window operations must not wait for the UI thread while state is locked.
     let _ = app.run_on_main_thread(move || {
         if let Some(indicator) = handle.get_webview_window("indicator") {
-            if show {
-                if !indicator.is_visible().unwrap_or(false) {
-                    let _ = indicator.show();
-                }
-            } else {
-                let _ = indicator.hide();
-            }
+            bar::show(&indicator, &phase, enabled);
         }
     });
 }
@@ -105,6 +138,7 @@ fn worker_failed(app: &tauri::AppHandle, generation: u64, error: String) {
     if let Some(stop) = state.recording.take() {
         let _ = stop.send(true);
     }
+    state.engine_ready = false;
     state.view.phase = "error".into();
     state.view.message = error;
     state.target = None;
@@ -120,6 +154,7 @@ fn receive(app: &tauri::AppHandle, value: Value, generation: u64) {
         return;
     }
     if value["event"] == "ready" {
+        state.engine_ready = true;
         state.view.phase = "ready".into();
         state.view.message = "Ready. Your microphone is off.".into();
         state.view.model_load_seconds = value["load_seconds"].as_f64();
@@ -149,12 +184,12 @@ fn receive(app: &tauri::AppHandle, value: Value, generation: u64) {
                 "Transcript ready. Copy it, or dictate into a supported field."
             }
             .into();
-            if state.settings.auto_insert && !state.view.text.is_empty() {
-                insertion = Some((state.target.clone(), state.view.text.clone(), state.session));
+            let target = state.target.take();
+            if let Some(target) = target.filter(|_| !state.view.text.is_empty()) {
+                insertion = Some((target, state.view.text.clone(), state.session));
                 state.view.phase = "transcribing".into();
-                state.view.message = "Checking the original field…".into();
+                state.view.message = "Typing into the original field…".into();
             }
-            state.target = None;
         } else if value["event"] == "error" {
             state.view.phase = "error".into();
             state.view.message = value["message"]
@@ -172,24 +207,71 @@ fn receive(app: &tauri::AppHandle, value: Value, generation: u64) {
     drop(state);
     // UI Automation can call a window provider: do not hold state across it.
     if let Some((target, text, session)) = insertion {
-        let result = target
-            .ok_or("No supported target was focused when recording started.".into())
-            .and_then(|target| {
-                native::insert(&target, &text, || shared.lock().unwrap().session == session)
-            });
+        insert(app, target, &text, session);
+    }
+    resume_talk(app);
+}
+
+fn insert(
+    app: &tauri::AppHandle,
+    target: mpsc::Receiver<Result<native::Target, String>>,
+    text: &str,
+    session: u64,
+) {
+    let shared = app.state::<Shared>();
+    let _inserting = INSERTING.lock();
+    let show = |change: &dyn Fn(&mut View)| {
         let mut state = shared.lock().unwrap();
-        if state.session != session {
-            return;
+        if state.session == session {
+            state.view.phase = "ready".into();
+            change(&mut state.view);
+            emit(app, &state);
         }
-        state.view.phase = "ready".into();
-        match result {
-            Ok(()) => {
-                state.view.inserted = true;
-                state.view.message = "Text sent to the original field. Review it there.".into();
-            }
-            Err(error) => state.view.message = format!("Text kept here for manual copy. {error}"),
-        }
-        emit(app, &state);
+    };
+    const SENT: &str = "Text sent to the original field. Review it there.";
+    let result = target
+        .recv_timeout(Duration::from_secs(2))
+        .unwrap_or_else(|_| Err("The original field did not respond.".into()))
+        .and_then(|target| {
+            native::insert(
+                &target,
+                text,
+                || shared.lock().unwrap().session == session,
+                || {
+                    // The text is visible; only the clipboard still has to be returned.
+                    show(&|view| {
+                        view.inserted = true;
+                        view.message = SENT.into();
+                    });
+                    resume_talk(app);
+                },
+            )
+        });
+    match result {
+        Ok(None) => {}
+        Ok(Some(note)) => show(&|view| view.message = format!("{SENT} {note}")),
+        Err(error) => show(&|view| {
+            view.not_typed = true;
+            view.message = format!("Text kept here for manual copy. {error}");
+        }),
+    }
+}
+
+/// Starts the recording for a talk key that has been held since before SONIQ was ready.
+fn resume_talk(app: &tauri::AppHandle) {
+    let waiting = {
+        let mut state = app.state::<Shared>().inner().lock().unwrap();
+        state.can_record() && std::mem::take(&mut state.key_waiting)
+    };
+    if !waiting {
+        return;
+    }
+    if let Err(error) = press(app) {
+        fail(app, error);
+    }
+    // Released on the key's own thread just now: do not leave the microphone open.
+    if !app.state::<Shared>().inner().lock().unwrap().key_down {
+        talk(app, hotkey::Event::Tapped);
     }
 }
 
@@ -200,6 +282,7 @@ fn launch_worker(app: &tauri::AppHandle, download: bool) -> Result<(), String> {
         return Err("Stop recording before reloading the engine.".into());
     }
     state.worker_generation += 1;
+    state.engine_ready = false;
     if let Some(mut old) = state.worker.take() {
         old.stop();
     }
@@ -225,18 +308,16 @@ fn launch_worker(app: &tauri::AppHandle, download: bool) -> Result<(), String> {
 }
 
 fn start_recording(app: &tauri::AppHandle, external: bool) -> Result<(), String> {
-    let wants_insertion = app.state::<Shared>().lock().unwrap().settings.auto_insert;
-    let target = if external && wants_insertion {
-        native::focused_target().ok()
-    } else {
-        None
-    };
     let shared = app.state::<Shared>();
     let mut state = shared.lock().unwrap();
-    if state.view.phase != "ready" {
+    if !state.can_record() {
         return Err("Wait until the speech engine is ready.".into());
     }
-    state.target = target;
+    state.target = (external && state.settings.auto_insert).then(|| {
+        let (found, target) = mpsc::channel();
+        std::thread::spawn(move || found.send(native::focused_target()));
+        target
+    });
     state.session += 1;
     state.view.clear_measurements();
     let session = state.session;
@@ -284,6 +365,8 @@ fn start_recording(app: &tauri::AppHandle, external: bool) -> Result<(), String>
             let started = Instant::now();
             let mut last_preview = Instant::now();
             loop {
+                // Nobody sees the bar on the lock screen, and the key release never arrives there.
+                let locked = native::screen_locked();
                 match commands.recv_timeout(Duration::from_millis(100)) {
                     Ok(true) | Err(mpsc::RecvTimeoutError::Disconnected) => {
                         drop(stream);
@@ -301,7 +384,8 @@ fn start_recording(app: &tauri::AppHandle, external: bool) -> Result<(), String>
                 if let Some(error) = &audio.error {
                     return Err(error.clone());
                 }
-                let full = audio.samples.len() >= audio.rate as usize * capture::MAX_SECONDS
+                let full = locked
+                    || audio.samples.len() >= audio.rate as usize * capture::MAX_SECONDS
                     || started.elapsed() >= Duration::from_secs(capture::MAX_SECONDS as u64);
                 let should_preview = live
                     && last_preview.elapsed() >= Duration::from_secs(4)
@@ -312,6 +396,7 @@ fn start_recording(app: &tauri::AppHandle, external: bool) -> Result<(), String>
                 } else {
                     None
                 };
+                state.view.level = capture::level(&audio.samples, audio.rate);
                 drop(audio);
                 state.view.seconds = started.elapsed().as_secs_f64();
                 emit(&app, &state);
@@ -347,6 +432,12 @@ fn start_recording(app: &tauri::AppHandle, external: bool) -> Result<(), String>
             if let Some(error) = &audio.error {
                 return Err(error.clone());
             }
+            if capture::is_silent(&audio.samples, audio.rate) {
+                return Err(format!(
+                    "No sound from your microphone. Is it muted? In Windows sound settings, check \
+                     the volume of {input_name}."
+                ));
+            }
             capture::save(&path, audio.rate, &audio.samples)?;
             let shared = app.state::<Shared>();
             let mut state = shared.lock().unwrap();
@@ -354,6 +445,7 @@ fn start_recording(app: &tauri::AppHandle, external: bool) -> Result<(), String>
                 return Ok(());
             }
             state.recording = None;
+            state.view.level = 0.;
             state.stopped_at = Some(stopped_at);
             state.view.phase = "transcribing".into();
             state.view.message = "Transcribing on your computer…".into();
@@ -407,16 +499,34 @@ fn microphones() -> Result<Vec<String>, String> {
     capture::devices()
 }
 
-#[tauri::command]
-fn recording(app: tauri::AppHandle, active: bool) -> Result<(), String> {
+// Commands that change the state run off the main thread. There they would reach the windows
+// ahead of updates already queued by other threads, and an old "recording" could stay on screen.
+#[tauri::command(async)]
+fn recording(app: tauri::AppHandle, active: bool, external: Option<bool>) -> Result<(), String> {
     if active {
-        start_recording(&app, false)
+        // The bar never takes focus, so the app the user was in still has it.
+        start_recording(&app, external.unwrap_or(false))
     } else {
         stop_recording(&app)
     }
 }
 
 #[tauri::command]
+fn open_window(app: tauri::AppHandle) -> Result<(), String> {
+    let window = app.get_webview_window("main").ok_or("Window is missing")?;
+    window
+        .show()
+        .and_then(|_| window.unminimize())
+        .and_then(|_| window.set_focus())
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn quit(app: tauri::AppHandle) {
+    app.exit(0);
+}
+
+#[tauri::command(async)]
 fn cancel(app: tauri::AppHandle) -> Result<(), String> {
     let shared = app.state::<Shared>();
     let mut state = shared.lock().unwrap();
@@ -453,51 +563,56 @@ fn cancel(app: tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn reload(app: tauri::AppHandle, download: bool) -> Result<(), String> {
     launch_worker(&app, download)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn save_settings(app: tauri::AppHandle, settings: Settings) -> Result<(), String> {
     settings.validate()?;
+    let path = app
+        .path()
+        .app_config_dir()
+        .map_err(|e| e.to_string())?
+        .join("settings.json");
     let shared = app.state::<Shared>();
-    let mut state = shared.lock().unwrap();
-    if !["ready", "error"].contains(&state.view.phase.as_str()) {
-        return Err("Finish the current recording or model load before changing settings.".into());
-    }
-    if state.settings.shortcut != settings.shortcut
-        || !app
-            .global_shortcut()
-            .is_registered(settings.shortcut.as_str())
-    {
-        register_shortcut(&app, &settings.shortcut)?;
-        if let Err(error) = settings.save(
-            &app.path()
-                .app_config_dir()
-                .map_err(|e| e.to_string())?
-                .join("settings.json"),
-        ) {
-            let _ = app.global_shortcut().unregister(settings.shortcut.as_str());
-            return Err(error);
+    // Changing the talk key must not happen under the lock: its callback takes it too.
+    let (old_shortcut, caps_lock_active) = {
+        let state = shared.lock().unwrap();
+        if !["ready", "error"].contains(&state.view.phase.as_str()) {
+            return Err(
+                "Finish the current recording or model load before changing settings.".into(),
+            );
         }
-        if state.settings.shortcut != settings.shortcut {
-            let _ = app
-                .global_shortcut()
-                .unregister(state.settings.shortcut.as_str());
-        }
+        (state.settings.shortcut.clone(), state.talk_key.is_some())
+    };
+    let active = if settings.shortcut == CAPS_LOCK {
+        caps_lock_active
     } else {
-        settings.save(
-            &app.path()
-                .app_config_dir()
-                .map_err(|e| e.to_string())?
-                .join("settings.json"),
-        )?;
+        app.global_shortcut()
+            .is_registered(settings.shortcut.as_str())
+    };
+    if !active {
+        register_shortcut(&app, &settings.shortcut)?;
     }
+    if let Err(error) = settings.save(&path) {
+        if !active {
+            unregister_shortcut(&app, &settings.shortcut);
+        }
+        return Err(error);
+    }
+    // When the new spelling was already active, both name the same key.
+    if !active && old_shortcut != settings.shortcut {
+        unregister_shortcut(&app, &old_shortcut);
+    }
+    let mut state = shared.lock().unwrap();
     let reload = settings.model != state.settings.model
         || settings.compute_type != state.settings.compute_type
         || state.worker.is_none();
     state.settings = settings;
+    // The bar may have been switched on or off.
+    emit(&app, &state);
     drop(state);
     if reload {
         launch_worker(&app, false)?;
@@ -505,35 +620,109 @@ fn save_settings(app: tauri::AppHandle, settings: Settings) -> Result<(), String
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn copy_text(app: tauri::AppHandle, original: bool) -> Result<(), String> {
+    let text = {
+        let state = app.state::<Shared>().inner().lock().unwrap();
+        if original {
+            state.view.raw_text.clone()
+        } else {
+            state.view.text.clone()
+        }
+    };
+    native::copy(&text)
+}
+
+fn press(app: &tauri::AppHandle) -> Result<(), String> {
     let shared = app.state::<Shared>();
-    let state = shared.lock().unwrap();
-    native::copy(if original {
-        &state.view.raw_text
-    } else {
-        &state.view.text
-    })
+    let before = {
+        let mut state = shared.lock().unwrap();
+        if !state.can_record() {
+            state.key_waiting = state.view.phase == "transcribing";
+            return Ok(());
+        }
+        state.view.clone()
+    };
+    start_recording(app, true)?;
+    let mut state = shared.lock().unwrap();
+    state.key_press = Some((state.session, before));
+    Ok(())
+}
+
+fn talk(app: &tauri::AppHandle, event: hotkey::Event) {
+    let shared = app.state::<Shared>();
+    let result = match event {
+        hotkey::Event::Pressed => {
+            shared.lock().unwrap().key_down = true;
+            press(app)
+        }
+        hotkey::Event::Released => {
+            {
+                let mut state = shared.lock().unwrap();
+                state.key_down = false;
+                state.key_waiting = false;
+            }
+            stop_recording(app)
+        }
+        hotkey::Event::Tapped => {
+            // An ordinary Caps Lock tap: drop the recording this press opened, no other.
+            let mut state = shared.lock().unwrap();
+            state.key_down = false;
+            state.key_waiting = false;
+            let Some((session, before)) = state.key_press.take() else {
+                return;
+            };
+            // "error": the microphone may have failed already, which a tap need not report.
+            let recording = ["recording", "error"].contains(&state.view.phase.as_str());
+            if session != state.session || !recording || !state.engine_ready {
+                return;
+            }
+            if let Some(stop) = state.recording.take() {
+                let _ = stop.send(true);
+            }
+            state.session += 1;
+            state.target = None;
+            state.view = before.after_tap();
+            let directory = state.session_dir.take();
+            emit(app, &state);
+            drop(state);
+            drop(directory);
+            Ok(())
+        }
+    };
+    if let Err(error) = result {
+        fail(app, error);
+    }
 }
 
 fn register_shortcut(app: &tauri::AppHandle, shortcut: &str) -> Result<(), String> {
+    if shortcut == CAPS_LOCK {
+        let handle = app.clone();
+        let listener = hotkey::listen(move |event| talk(&handle, event))?;
+        app.state::<Shared>().lock().unwrap().talk_key = Some(listener);
+        return Ok(());
+    }
     app.global_shortcut()
         .on_shortcut(shortcut, |app, _, event| {
-            let result = if event.state == ShortcutState::Pressed {
-                // Auto-repeat while recording does not start another capture.
-                let ready = app.state::<Shared>().lock().unwrap().view.phase == "ready";
-                if !ready {
-                    return;
-                }
-                start_recording(app, true)
-            } else {
-                stop_recording(app)
-            };
-            if let Err(error) = result {
-                fail(app, error);
-            }
+            talk(
+                app,
+                if event.state == ShortcutState::Pressed {
+                    hotkey::Event::Pressed
+                } else {
+                    hotkey::Event::Released
+                },
+            );
         })
         .map_err(|e| format!("Shortcut could not be registered: {e}"))
+}
+
+fn unregister_shortcut(app: &tauri::AppHandle, shortcut: &str) {
+    if shortcut == CAPS_LOCK {
+        let listener = app.state::<Shared>().lock().unwrap().talk_key.take();
+        drop(listener);
+    } else {
+        let _ = app.global_shortcut().unregister(shortcut);
+    }
 }
 
 fn main() {
@@ -548,11 +737,22 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .on_window_event(|window, event| {
-            if window.label() == "main"
-                && matches!(event, tauri::WindowEvent::CloseRequested { .. })
-            {
-                // The hidden indicator must not keep the worker and shortcuts alive.
-                window.app_handle().exit(0);
+            let tauri::WindowEvent::CloseRequested { api, .. } = event else {
+                return;
+            };
+            if window.label() != "main" {
+                return;
+            }
+            // With the bar on screen SONIQ keeps working; Quit in the window ends it.
+            // Without the bar nothing visible would be left, so closing quits.
+            let app = window.app_handle();
+            if app.state::<Shared>().lock().unwrap().settings.show_bar {
+                api.prevent_close();
+                // A second start shows the window without Tauri knowing; hide() alone would
+                // then do nothing.
+                let _ = window.show().and_then(|()| window.hide());
+            } else {
+                app.exit(0);
             }
         })
         .setup(|app| {
@@ -586,6 +786,11 @@ fn main() {
                 recording: None,
                 session: 0,
                 target: None,
+                talk_key: None,
+                key_press: None,
+                key_down: false,
+                key_waiting: false,
+                engine_ready: false,
                 session_dir: None,
                 preview_pending: false,
                 worker_generation: 0,
@@ -618,7 +823,9 @@ fn main() {
             cancel,
             reload,
             save_settings,
-            copy_text
+            copy_text,
+            open_window,
+            quit
         ])
         .build(tauri::generate_context!())
         .expect("Could not initialize SONIQ")
@@ -626,12 +833,46 @@ fn main() {
             if matches!(event, tauri::RunEvent::Exit) {
                 let shared = app.state::<Shared>();
                 let mut state = shared.lock().unwrap();
+                // The process may end without destructors; a held Caps Lock must not stick.
+                drop(state.talk_key.take());
                 if let Some(stop) = state.recording.take() {
                     let _ = stop.send(true);
                 }
                 if let Some(mut worker) = state.worker.take() {
                     worker.stop();
                 }
+                state.session += 1; // Stops an insertion that has not sent its text yet.
+                drop(state);
+                let deadline = Instant::now() + Duration::from_secs(2);
+                while INSERTING.try_lock().is_err() && Instant::now() < deadline {
+                    std::thread::sleep(Duration::from_millis(20));
+                }
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_tap_keeps_the_previous_transcript_but_not_its_announcement() {
+        let typed = View {
+            phase: "ready".into(),
+            text: "kal milte hain".into(),
+            inserted: true,
+            inference_seconds: Some(0.8),
+            ..View::default()
+        };
+        let after = typed.after_tap();
+        assert_eq!(after.text, "kal milte hain");
+        assert_eq!(after.inference_seconds, Some(0.8));
+        assert!(!after.inserted);
+        // Without text, a measured time would announce "No speech heard" again.
+        let silent = View {
+            inference_seconds: Some(0.2),
+            ..View::default()
+        };
+        assert_eq!(silent.after_tap().inference_seconds, None);
+    }
 }

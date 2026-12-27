@@ -12,6 +12,7 @@ export type Settings = {
   mode: string;
   remove_fillers: boolean;
   auto_insert: boolean;
+  show_bar: boolean;
   vad: boolean;
   live_preview: boolean;
   terminology: string;
@@ -21,15 +22,26 @@ export type Settings = {
 const web = import.meta.env.MODE === "web";
 const languages: Record<string, string> = web
   ? { en: "English", hi: "Hindi", hinglish: "Hinglish" }
-  : { auto: "Auto-detect", en: "English", hi: "Hindi", hinglish: "Hinglish" };
+  : {
+      hinglish: "English, Hindi and Hinglish",
+      en: "English only",
+      hi: "Hindi",
+      auto: "Other languages · auto-detect",
+    };
 const models: Record<string, string> = web
   ? { fast: "Fast", accurate: "Accurate" }
   : {
       tiny: "Tiny · lighter",
       base: "Base · balanced",
       small: "Small · larger",
-      "hinglish-prime": "Hinglish Prime · Roman script",
+      "hinglish-swift": "Swift · fast",
+      "hinglish-apex": "Apex · more accurate, slower",
+      "hinglish-prime": "Prime · 3.1 GB",
     };
+// Windows app: general Whisper writes Hindi in its own script, so Hindi and Hinglish
+// offer only the models that write English letters. The Rust settings enforce the same.
+const fits = (model: string, language: string) =>
+  web || model.startsWith("hinglish-") === (language === "hi" || language === "hinglish");
 export type View = {
   phase: "loading" | "ready" | "recording" | "transcribing" | "error";
   message: string;
@@ -41,6 +53,10 @@ export type View = {
   latency_seconds: number | null;
   model_load_seconds: number | null;
   inserted: boolean;
+  // Windows app only: typing into the other app was tried and failed.
+  not_typed?: boolean;
+  // Windows app only: measured microphone loudness while recording, 0 to 1.
+  level?: number;
   // Browser demo only: share of the model downloaded so far, 0 to 1.
   progress?: number;
 };
@@ -75,7 +91,7 @@ const initialView: View = {
   inserted: false,
 };
 
-function useEngine() {
+export function useEngine() {
   const [view, setView] = useState(initialView);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [error, setError] = useState("");
@@ -187,36 +203,9 @@ function Waves() {
   );
 }
 
-export function Indicator() {
-  const { view, error, setError } = useEngine();
-  return (
-    <div className="indicator" role="status">
-      <span
-        className={`status-dot ${view.phase === "recording" ? "active" : ""}`}
-      />
-      <div>
-        <strong>
-          {view.phase === "recording" ? "Listening" : "Transcribing locally"}
-        </strong>
-        <small>
-          {error ||
-            (view.phase === "recording"
-              ? `${view.seconds.toFixed(0)}s · Recording`
-              : "Your audio stays on this device")}
-        </small>
-      </div>
-      <button
-        className="icon-button"
-        aria-label="Cancel dictation"
-        onClick={() =>
-          void invoke("cancel").catch((cause) => setError(String(cause)))
-        }
-      >
-        ×
-      </button>
-    </div>
-  );
-}
+/** The talk key as printed on a keyboard. */
+export const keyName = (shortcut = "CapsLock") =>
+  shortcut === "CapsLock" ? "Caps Lock" : shortcut;
 
 export function App() {
   const { view, settings: saved, setSettings, error, setError } = useEngine();
@@ -297,6 +286,12 @@ export function App() {
   function setting<K extends keyof Settings>(key: K, value: Settings[K]) {
     if (settings) setDraft({ ...settings, [key]: value });
   }
+  function chooseLanguage(language: string) {
+    if (!settings || !saved) return;
+    const model = [settings.model, saved.model, "small", "hinglish-swift"]
+      .find((code) => fits(code, language))!;
+    setDraft({ ...settings, language, model });
+  }
   // Demo only: the home screen switches language and model without opening Preferences.
   async function choose(change: Partial<Settings>) {
     if (!saved) return;
@@ -345,17 +340,25 @@ export function App() {
         <span className="local-badge">
           <span className="status-dot" />
           {web ? "Runs in this tab" : "Runs on this PC"}
+          {web ? null : (
+            <button className="quit-button" onClick={() => void action("quit")}>
+              Quit SONIQ
+            </button>
+          )}
         </span>
       </header>
       {web ? (
         <div className="demo-banner">
           <span>
-            Live browser demo. The full app is for Windows and types into any
-            program.
+            Live browser demo. In the Windows app, hold Caps Lock and speak into
+            WhatsApp, ChatGPT or any other text box.
           </span>
-          <a href="https://github.com/MuditTandon20/SONIQ">
-            View source on GitHub
-          </a>
+          <span className="demo-links">
+            <a href="https://github.com/MuditTandon20/SONIQ/releases/latest">
+              Download for Windows
+            </a>
+            <a href="https://github.com/MuditTandon20/SONIQ">Source code</a>
+          </span>
         </div>
       ) : null}
       <main key={page}>
@@ -492,9 +495,9 @@ export function App() {
                       "Sample: John F. Kennedy’s 1961 inaugural address, 11 seconds, public domain."
                     ) : (
                       <>
-                        In any other app, hold{" "}
-                        <kbd>{settings?.shortcut ?? "Ctrl+Space"}</kbd> to talk
-                        and release to finish.
+                        In any app, click where you want the text, hold{" "}
+                        <kbd>{keyName(settings?.shortcut)}</kbd>, speak, and
+                        release.
                       </>
                     )}
                   </p>
@@ -638,7 +641,7 @@ export function App() {
                     value={settings.model}
                     onChange={(e) => setting("model", e.target.value)}
                   >
-                    {Object.entries(models).map(([code, label]) => (
+                    {Object.entries(models).filter(([code]) => fits(code, settings.language)).map(([code, label]) => (
                       <option value={code} key={code}>{label}</option>
                     ))}
                   </select>
@@ -646,29 +649,35 @@ export function App() {
                     <small>Accurate downloads 252 MB for English, or 606 MB for
                       Hindi and Hinglish, which also needs WebGPU graphics.</small>
                   ) : null}
+                  {settings.model === "hinglish-swift" ? (
+                    <small>An 81 MB download. Fast, but expect to correct some
+                      words.</small>
+                  ) : null}
+                  {settings.model === "hinglish-apex" ? (
+                    <small>An 819 MB download. Makes about half as many mistakes
+                      in Hindi and Hinglish, but takes several seconds for each
+                      sentence.</small>
+                  ) : null}
                   {settings.model === "hinglish-prime" ? (
-                    <small>Writes Hindi-English speech in Roman script. A 3.1 GB
-                      download that needs about 3.5 GB of free memory, and on a
-                      mid-range laptop it takes about as long as you spoke.</small>
+                    <small>A 3.1 GB download that needs about 3.5 GB of free
+                      memory, and on a mid-range laptop it takes about as long as
+                      you spoke.</small>
                   ) : null}
                 </label>
                 <label>
                   Language
                   <select
                     value={settings.language}
-                    onChange={(e) => setting("language", e.target.value)}
+                    onChange={(e) => chooseLanguage(e.target.value)}
                   >
                     {Object.entries(languages).map(([code, label]) => (
                       <option value={code} key={code}>{label}</option>
                     ))}
                   </select>
-                  <small>{settings.model === "hinglish-prime"
-                    ? "Hinglish Prime always writes Roman-script Hinglish, so this setting is not used."
-                    : web && settings.language !== "en"
+                  <small>{settings.language === "auto"
+                    ? "Auto-detect writes Hindi in its own script. Choose Hindi or Hinglish for English letters."
+                    : settings.language !== "en"
                     ? "Writes what you say in English letters, for example “kal meeting hai”."
-                    : settings.language === "hinglish"
-                    ? "For mixed Hindi and English. Review script and English spellings."
-                    : settings.language === "hi" ? "Hindi in Devanagari. Review names and numbers."
                     : "Select a language when you know what you’ll speak."}</small>
                 </label>
                 {web ? null : <>
@@ -706,13 +715,20 @@ export function App() {
                   </select>
                 </label>
                 <label>
-                  Hold-to-talk shortcut
+                  Hold-to-talk key
                   <input
+                    list="talk-keys"
                     value={settings.shortcut}
                     maxLength={80}
                     onChange={(e) => setting("shortcut", e.target.value)}
                     spellCheck={false}
                   />
+                  <datalist id="talk-keys">
+                    <option value="CapsLock" />
+                    <option value="Ctrl+Space" />
+                  </datalist>
+                  <small>Hold it in any app and speak. A quick tap of Caps Lock
+                    still switches capitals.</small>
                 </label>
                 <label>
                   Writing style
@@ -757,10 +773,24 @@ export function App() {
                   onChange={(e) => setting("auto_insert", e.target.checked)}
                 />
                 <span>
-                  <strong>Insert into the original field</strong>
+                  <strong>Type into the app I am using</strong>
                   <small>
-                    Checks focus and password status. Unsupported fields fall
-                    back to manual copy. Off by default.
+                    Puts the text where your cursor was when you started to
+                    speak. Password fields are refused, and Enter is never pressed.
+                  </small>
+                </span>
+              </label>
+              <label className="check-row">
+                <input
+                  type="checkbox"
+                  checked={settings.show_bar}
+                  onChange={(e) => setting("show_bar", e.target.checked)}
+                />
+                <span>
+                  <strong>Keep the small bar on screen</strong>
+                  <small>
+                    With the bar on, closing this window leaves SONIQ ready in
+                    the background. Use Quit SONIQ to stop it.
                   </small>
                 </span>
               </label>

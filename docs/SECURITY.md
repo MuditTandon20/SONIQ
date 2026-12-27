@@ -18,11 +18,15 @@ Security is the top priority for release. SONIQ protects these assets against th
 
 **Inserted text**
 - Threat: typing into the wrong field or a password field.
-- Protection: insertion is off by default. The field identity, focus and modifiers are rechecked, and password and read-only fields are refused.
+- Protection: the field identity, focus and modifiers are rechecked immediately before the paste, and password, read-only and administrator windows are refused. Enter is never sent. Insertion can be switched off.
+
+**Keyboard and clipboard**
+- Threat: a key hook that sees more than it should, or dictated text left on the clipboard or in clipboard history.
+- Protection: the hook exists only while Caps Lock is the chosen key. It passes every other key on without storing, logging or forwarding it. The clipboard is borrowed for about a second, marked as excluded from history and cloud sync, then restored. A clipboard tool that ignores those marks could still record the text.
 
 **Model files**
 - Threat: a changed upstream repository, a mirror, or a corrupted cache.
-- Protection: the commit is pinned and every file has a pinned SHA-256 in `soniq/models.py`. An exact file set is required, and the worker loads only listed names. `hinglish-prime` comes from a community account rather than the model author. Its weights were accepted only because they are byte-identical to SONIQ's own conversion of the author's pinned commit ([D19](DECISIONS.md)).
+- Protection: the commit is pinned and every file has a pinned SHA-256 in `soniq/models.py`. An exact file set is required, and the worker loads only listed names. `hinglish-prime` comes from a community account rather than the model author. Its weights were accepted only because they are byte-identical to SONIQ's own conversion of the author's pinned commit ([D19](DECISIONS.md)). The same was shown for `hinglish-swift`. `hinglish-apex` is pinned but was not compared with an own conversion ([D22](DECISIONS.md)).
 
 **Python packages**
 - Threat: a substituted or vulnerable package.
@@ -56,7 +60,7 @@ Security is the top priority for release. SONIQ protects these assets against th
 - `soniq/asr.py` requires a local tokenizer before constructing the model with `local_files_only=True`. Cached recognition has no audio-upload path. Model preparation is a separate, explicit operation.
 - `soniq/models.py` resolves a named model only at its pinned commit and verifies every file's SHA-256 on every load. The worker refuses paths, unpinned repositories and unlisted names before any download. Tests cover tampered, extra and missing files, the fixed revision, and unlisted names. A real offline worker loaded the cached `small` model and refused a folder path on 2026-12-06.
 - Production WebView policy permits bundled scripts and IPC, with objects, frames and form submissions disabled. Development policy additionally allows the configured local Vite endpoint. The capability file grants event listen/unlisten; native application commands still validate their own inputs. This does not sandbox a compromised local Python/native dependency.
-- Automatic insertion defaults off. Field identity, password/read-only status, focus, modifiers and session validity are checked by the native implementation. Windows cannot make checking focus and delivering input atomic. Cancellation does not retract characters already delivered.
+- Automatic insertion defaults on in new settings, because holding the key in a text box is the request to write there ([D23](DECISIONS.md)). Field identity, password/read-only status, focus, modifiers and session validity are checked by the native implementation. Windows cannot make checking focus and delivering input atomic. Cancellation does not retract text already delivered.
 - Recognition output is rendered as text and is never executed. There is no transcript-history store. The explicit CLI `--report` option can save sample text; `evaluate --summary-only` omits sample paths, references and hypotheses from its output and report.
 
 ## Observed checks

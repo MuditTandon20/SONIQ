@@ -21,6 +21,29 @@ def wav(path, rate=16000, channels=1, seconds=0.25, silent=False):
     return path
 
 
+@pytest.mark.parametrize("rate", [8000, 16000, 44100, 48000])
+def test_own_recordings_match_pyav(tmp_path, rate):
+    from faster_whisper.audio import decode_audio
+
+    path = wav(tmp_path / "signal.wav", rate)
+    ours, theirs = audio.read_recording(path), decode_audio(str(path), sampling_rate=16000)
+    size = min(ours.size, theirs.size) - 400
+    assert abs(ours.size - theirs.size) <= 32
+    # The resampler in FFmpeg may shift the signal by a fraction of a sample.
+    assert np.corrcoef(ours[400:size], theirs[400:size])[0, 1] > 0.99
+
+
+@pytest.mark.parametrize("rate", [8000, 44100, 48000])
+def test_resample_keeps_speech_and_removes_what_16_khz_cannot_carry(rate):
+    time = np.arange(rate) / rate
+    kept = audio.resample(np.sin(2 * np.pi * 1000 * time).astype(np.float32), rate)
+    expected = np.sin(2 * np.pi * 1000 * np.arange(16000) / 16000)
+    assert kept.size == 16000 and np.abs(kept[800:-800] - expected[800:-800]).max() < 0.01
+    if rate > 24000:
+        removed = audio.resample(np.sin(2 * np.pi * 12000 * time).astype(np.float32), rate)
+        assert np.abs(removed[800:-800]).max() < 0.01
+
+
 @pytest.mark.parametrize("rate,channels", [(16000, 1), (48000, 2), (44100, 1)])
 def test_real_decode_resample(tmp_path, rate, channels):
     data = audio.load_audio(wav(tmp_path / "signal.wav", rate, channels))
@@ -160,7 +183,10 @@ def test_fixed_language_model_ignores_requested_mode_and_script_hint(language):
     assert calls[0]["language"] == "en" and calls[0]["initial_prompt"] is None
 
 
-@pytest.mark.parametrize("name,fixed", [("small", None), ("hinglish-prime", "en")])
+@pytest.mark.parametrize("name,fixed", [
+    ("small", None), ("hinglish-swift", "en"), ("hinglish-apex", "en"),
+    ("hinglish-prime", "en"),
+])
 def test_pinned_model_sets_its_fixed_decode_language(tmp_path, monkeypatch, name, fixed):
     monkeypatch.setattr("faster_whisper.WhisperModel", lambda *args, **kwargs: SimpleNamespace())
     (tmp_path / "tokenizer.json").write_text("{}")

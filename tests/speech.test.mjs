@@ -8,7 +8,10 @@ test("everyday spelling keeps capitals, punctuation and English words", () => {
     "Maine report ka draft batana chahiye, woh kaam aaya.");
   assert.equal(everydaySpelling("Saare log jaana chaahte hain, bhaarat ki sarkaar ko bataaya."),
     "Saare log jaana chahte hain, bharat ki sarkar ko bataya.");
-  assert.equal(everydaySpelling("Please check the Excel sheet."), "Please check the Excel sheet.");
+  for (const english of ["Please check the Excel sheet.", "I will not lie about the ham.", "Isaac went to the bazaar."])
+    assert.equal(everydaySpelling(english), english);
+  assert.equal(everydaySpelling("Ham IaaS ke lie https://x.com/lie dekhenge."),
+    "Hum IaaS ke liye https://x.com/lie dekhenge.");
 });
 
 test("silence is cut from the edges only, with a margin", () => {

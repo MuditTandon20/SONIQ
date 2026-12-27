@@ -1,5 +1,57 @@
 # Decisions
 
+## D24 - The packaged engine contains no FFmpeg (2026-12-25)
+
+A public download must meet the licences of everything inside it. The packaged worker included PyAV, whose Windows wheel carries FFmpeg (LGPL) and also x264 and x265 (GPL). Shipping those means supplying their exact sources, and GPL code in one process with Intel's closed math library inside CTranslate2 is a combination this project cannot clear.
+
+The desktop app never needed them. It records mono 16-bit WAV itself, so `soniq/audio.py` now reads that format with Python's `wave` module and changes the sample rate with NumPy. No dependency was added. `faster_whisper` still imports PyAV at start, so `scripts/worker_entry.py` provides an empty module in its place, and packaging fails if an FFmpeg, x264 or x265 file is found. The Python CLI keeps PyAV for MP3 and other formats.
+
+CTranslate2's wheel also brings `cudnn64_9.dll`, NVIDIA's closed graphics-card library. SONIQ runs on the processor only, so packaging deletes it. The packed engine gave identical text on ten of ten owner recordings with and without it.
+
+The entry script also limits NumPy's OpenBLAS to one thread. On the owner's 12-thread laptop with Swift loaded, that lowered reserved memory from 1406 to 1052 MB; memory in use stayed near 230 MB. Nine of ten owner recordings gave identical text. The tenth changed slightly, as it does after an inaudible delay (see [BENCHMARKS](BENCHMARKS.md)).
+
+The two readers gave almost the same samples on the owner's 30 clips (correlation 0.9999 or higher). The effect on recognition is in [BENCHMARKS](BENCHMARKS.md).
+
+## D23 - Hold Caps Lock in any app, with a small bar on screen (2026-12-25)
+
+The owner wants to dictate straight into WhatsApp, ChatGPT or Claude, the way Wispr Flow works. SONIQ had the parts, but had to be opened, defaulted to Ctrl+Space, typed one character at a time and had automatic insertion off. This changes D11 and D12.
+
+**The key.** Caps Lock is the default push-to-talk key. The usual global-shortcut API cannot stop the key from also toggling capitals. `hotkey.rs` therefore installs a Windows low-level keyboard hook, but only while Caps Lock is the chosen key. Windows shows such a hook every key press. The hook compares the key code first and passes everything except Caps Lock on unread. A hold of 300 ms or more records. A shorter tap toggles capitals as always, discards what was recorded in that moment and leaves the previous transcript in place. A key pressed while the last text is still being recognized starts recording as soon as SONIQ is ready, if it is still held. On the lock screen and behind an administrator prompt a recording ends by itself, because Windows would not report the release. Any other shortcut still uses the normal API.
+
+**The bar.** One small window at the bottom of the screen shows ready, recording with the measured level, working, typed, not typed and errors. While SONIQ waits it is only a short see-through line, as the owner asked on 2026-12-26; its first version showed the key name and a microphone all the time. It cannot take the keyboard focus, so the message box keeps it. It replaces the indicator that appeared only during a recording. Closing the main window now leaves the bar and the key active. Pointing at the bar shows how to start and a button that opens the window again. **Quit SONIQ** ends everything. With the bar switched off, closing the window exits as before.
+
+**Pasting instead of typing.** Per-character typing (D11) needs 20 ms or more per character and cannot carry a line break safely. SONIQ now checks the field, borrows the clipboard, checks the field again, sends Ctrl+V, waits 800 ms and puts the old contents back. Text, HTML, other registered formats and pictures up to 64 MB are restored. The borrowed text is marked so that Windows clipboard history, cloud sync and well-behaved clipboard tools skip it. If the clipboard holds something that cannot be put back, such as copied files, SONIQ leaves it alone and types as before. Terminals, including those inside web-based editors such as VS Code, always get typed text and no line breaks. Enter is never sent.
+
+**A muted microphone.** On 2026-12-26 the owner held the key, spoke and got nothing: Windows had their headset's microphone muted at 0% volume, and SONIQ showed only a short "No speech heard". A recording of a second or more that never rises above -60 dBFS is now reported as a microphone without sound, with its name. SONIQ does not change Windows' volume or mute setting.
+
+**Which fields.** Many chat boxes do not call themselves text boxes. SONIQ also accepts web editors that offer Windows' text-editing interface. Password, read-only and disabled fields, buttons and plain page text are still refused, and so is another window or field than the one where recording began.
+
+**On by default.** Holding the key in a message box is already the request to write there, so automatic insertion is now on in new settings. Existing settings keep their choice.
+
+**Limits accepted.**
+- A window running as administrator gets no text, and Windows does not show SONIQ the key there.
+- An app that needs more than 800 ms to read the clipboard would paste the old contents instead. Nothing is sent.
+- If someone switches chats, or browser tabs of the same site, inside one window while speaking, the new message box can look identical and get the text, unsent.
+
+No dependency was added; the `windows` crate gained features only.
+
+
+## D22 - One Hinglish model for English, Hindi and Hinglish in the Windows app (2026-12-25)
+
+The owner wants to speak any of the three languages without choosing first, with Hindi in English letters.
+
+**One mode.** Oriserve's models were trained on Hindi and Hinglish, but on the owner's ten English sentences Swift made as many errors as Whisper `small` does (3.7%). The new default language setting therefore covers all three with one model. "English only" and "Other languages" still use general Whisper.
+
+**Pairing.** Hindi and Hinglish can only be combined with a Hinglish model, and the other settings only with general Whisper. The Preferences lists and the Rust settings both enforce it. A settings file from an earlier version with another combination is repaired when it is read: Hindi or Hinglish gets Swift, and Prime gets the Hinglish language setting it already behaved like.
+
+**Swift is the default, Apex an option.** On the owner's 30 sentences ([BENCHMARKS](BENCHMARKS.md)) Apex made roughly half as many Hindi and Hinglish errors, but needed about 7 s or more per sentence on this laptop's CPU, against about 0.8 s for Swift. Waiting 7 s after every sentence does not suit push-to-talk.
+
+**Where the files come from.** As with Prime (D19), the app needs a published CTranslate2 folder.
+- Swift: `MSpider3/whisper-hindi2hinglish-swift-ct2` at `484362f23d657c07c2762ce1c52d7b4a7ab49d25`, Apache-2.0, 81 MB. SONIQ converted Oriserve commit `cd0d4d0` to int8 itself and got the same `model.bin`, byte for byte. The tokenizer hash is equal too; the config and vocabulary have the same content in another layout.
+- Apex: `abhayhadez/anchor-hinglish-apex-ct2` at `e41e8d4018b2db4455e5945ea2384913c6c82029`, Apache-2.0, 819 MB. Its tokenizer and vocabulary equal those of Prime. Its `model.bin` was **not** compared with a conversion of our own, which would need another 1.6 GB download. The published hash is pinned and its accuracy was measured, but its origin rests on the publisher's word. The file holds weights only, not code.
+
+**Spelling.** The worker applies the same everyday spelling as the browser demo (D21) to Hinglish models. A sentence without any clear Hindi word is left alone, because "lie" and "ham" are also English words, and so are links and words such as "IaaS". A test keeps the two word lists equal. **Original** still shows the model's own text.
+
 ## D21 - Hindi and Hinglish in English letters in the demo (2026-12-23)
 
 The owner spoke Hindi to the demo and got Urdu script or an English translation. General Whisper `tiny` and `base` do that, and scored about 90% WER or worse on Hindi here. The owner wants Hindi words in English letters, plus a Hinglish mode.
@@ -14,7 +66,7 @@ The owner spoke Hindi to the demo and got Urdu script or an English translation.
 
 **Microphone.** Browser noise suppression and echo cancellation are now off, because call-style processing can swallow a first word. On the owner's microphone the setting made no difference to the total errors.
 
-**Not changed.** The Windows app still writes Devanagari for Hindi with the Whisper models; Hinglish Prime (D19) is its Roman-script option.
+**Windows app.** At the time it still wrote Devanagari for Hindi; D22 changed that.
 
 ## D20 - Mulberry theme and an in-browser demo (2026-12-23)
 

@@ -1,10 +1,12 @@
 from io import BytesIO, StringIO
 import json
+from pathlib import Path
+import re
 
 import pytest
 
-from soniq import worker
-from soniq.text import clean_text
+from soniq import text as text_module, worker
+from soniq.text import clean_text, everyday_spelling
 
 
 def test_worker_reuses_model_and_recovers_after_bad_commands(monkeypatch):
@@ -65,6 +67,57 @@ def test_cleanup_opt_in_and_preserves_hindi_and_original():
 def test_unknown_cleanup_mode_rejected():
     with pytest.raises(ValueError):
         clean_text("hello", "unknown")
+
+
+def test_everyday_spelling_keeps_capitals_punctuation_and_english_words():
+    assert everyday_spelling("Mainne kaha, vah kal nahin aaenge!") == "Maine kaha, woh kal nahi aayenge!"
+    assert everyday_spelling("Saare log jaana chaahte hain, bhaarat ki sarkaar ko bataaya.") == \
+        "Saare log jaana chahte hain, bharat ki sarkar ko bataya."
+    english = "Please check the router at 12:30, https://example.com"
+    assert everyday_spelling(english) == english
+    assert everyday_spelling("नमस्ते") == "नमस्ते"
+
+
+@pytest.mark.parametrize("text", [
+    "I will not lie to you about the ham sandwich.", "Isaac went to the bazaar.", "Call AAA about IaaS.",
+])
+def test_everyday_spelling_leaves_english_sentences_alone(text):
+    assert everyday_spelling(text) == text
+
+
+def test_everyday_spelling_respells_only_hindi_words_in_a_mixed_sentence():
+    assert everyday_spelling("Ham IaaS ke lie https://x.com/lie dekhenge.") == \
+        "Hum IaaS ke liye https://x.com/lie dekhenge."
+
+
+def test_spelling_list_matches_the_browser_demo():
+    source = (Path(__file__).parents[1] / "web" / "speech.ts").read_text(encoding="utf-8")
+    words = re.search(r"everyday = Object\.fromEntries\(`(.*?)`", source, re.S).group(1)
+    assert text_module._EVERYDAY == dict(pair.split() for pair in words.split(","))
+    hindi = set(re.search(r"hindi = new Set\(\[\.\.\.`(.*?)`", source, re.S).group(1).split())
+    assert text_module._HINDI == hindi | (text_module._EVERYDAY.keys() - text_module._ALSO_ENGLISH)
+
+
+@pytest.mark.parametrize("model,shown", [
+    ("hinglish-swift", "Mujhe yeh chahiye"), ("hinglish-prime", "Mujhe yeh chahiye"),
+    ("small", "Mujhe yah chaahie"),
+])
+def test_only_hinglish_models_get_everyday_spelling_and_original_is_kept(monkeypatch, model, shown):
+    class Engine:
+        load_seconds = 0.1
+
+        def __init__(self, *args):
+            pass
+
+        def transcribe(self, path, language, **kwargs):
+            return {"text": "Mujhe yah chaahie", "inference_seconds": 0.1}
+
+    monkeypatch.setattr(worker, "Transcriber", Engine)
+    output = StringIO()
+    worker.serve(StringIO(json.dumps({"command": "load", "model": model}) + "\n"
+                          + json.dumps({"command": "transcribe", "audio": "x.wav"}) + "\n"), output)
+    result = json.loads(output.getvalue().splitlines()[1])
+    assert result["text"] == shown and result["raw_text"] == "Mujhe yah chaahie"
 
 
 @pytest.mark.parametrize("model", ["C:/Users/Public/model", "someone/unpinned", "large-v3", 7])
