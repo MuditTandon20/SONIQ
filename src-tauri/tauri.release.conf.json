@@ -1,5 +1,6 @@
 {
   "bundle": {
+    "licenseFile": "../docs/licenses/INSTALLER-TERMS.txt",
     "resources": {
       "resources/soniq-worker/": "worker/",
       "../LICENSE": "LICENSE",

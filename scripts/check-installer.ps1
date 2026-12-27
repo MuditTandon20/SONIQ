@@ -6,6 +6,9 @@ $installer = (Resolve-Path -LiteralPath $InstallerPath).Path
 $registryPath = 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Uninstall/SONIQ'
 if (Test-Path -LiteralPath $registryPath) { throw 'Preserve the existing installation; uninstall it separately before this isolated check.' }
 if (Get-Process soniq,soniq-worker -ErrorAction SilentlyContinue) { throw 'Close SONIQ before this check.' }
+# The installer remembers its folder here and offers it to the next installation.
+$folderKey = 'HKCU:/Software/soniq/SONIQ'
+$rememberedFolder = if (Test-Path -LiteralPath $folderKey) { (Get-Item -LiteralPath $folderKey).GetValue('') }
 $testRoot = Join-Path $env:TEMP ('SONIQ-installer-' + [Guid]::NewGuid().ToString('N'))
 $installRoot = Join-Path $testRoot 'installed'
 New-Item -ItemType Directory -Path $testRoot | Out-Null
@@ -16,7 +19,7 @@ try {
     if (-not $process.WaitForExit(60000)) { throw 'Installer timed out.' }
     if ($process.ExitCode -ne 0) { throw "Installer exit code $($process.ExitCode)." }
     $installed = $true
-    foreach ($relative in @('soniq.exe','worker/soniq-worker.exe','LICENSE','THIRD_PARTY_NOTICES.md','licenses/CTranslate2-4.9.1-LICENSE.txt','licenses/tokenizers-0.23.3-LICENSE.txt','licenses/tqdm-4.70.1-LICENCE.txt','licenses/MPL-2.0.txt','uninstall.exe')) {
+    foreach ($relative in @('soniq.exe','worker/soniq-worker.exe','LICENSE','THIRD_PARTY_NOTICES.md','licenses/CTranslate2-4.9.1-LICENSE.txt','licenses/tokenizers-0.23.3-LICENSE.txt','licenses/tqdm-4.70.1-LICENCE.txt','licenses/MPL-2.0.txt','licenses/INSTALLER-TERMS.txt','licenses/Intel-OpenMP-2025.3.0-LICENSE.txt','licenses/Intel-oneMKL-2025.3.0-LICENSE.txt','licenses/Native-libraries.txt','licenses/Rust-crates.txt','licenses/JavaScript-packages.txt','licenses/Python-packages.txt','uninstall.exe')) {
         if (-not (Test-Path -LiteralPath (Join-Path $installRoot $relative) -PathType Leaf)) { throw "Missing resource $relative." }
     }
     foreach ($source in Get-ChildItem -LiteralPath (Join-Path $projectRoot 'docs/licenses') -File) {
@@ -52,6 +55,8 @@ try {
     $worker.StandardInput.WriteLine('{"command":"shutdown"}')
     if (-not $worker.WaitForExit(10000) -or $worker.ExitCode -ne 0) { throw 'Frozen worker did not shut down successfully.' }
 } finally {
+    if ($rememberedFolder) { Set-Item -LiteralPath $folderKey -Value $rememberedFolder }
+    elseif (Test-Path -LiteralPath $folderKey) { Remove-Item -LiteralPath $folderKey }
     if ($worker -and -not $worker.HasExited) { $worker.Kill(); $worker.WaitForExit() }
     if ($installed) {
         $registered = Get-ItemProperty -LiteralPath $registryPath

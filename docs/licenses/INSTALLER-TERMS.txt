@@ -1,0 +1,15 @@
+SONIQ - free voice dictation for Windows
+
+SONIQ's own code is free software under the MIT License (file LICENSE).
+
+The speech engine and the window use parts made by others. Each part keeps its own licence. The texts are installed with SONIQ in the folder "licenses" and listed in THIRD_PARTY_NOTICES.md. The MIT License does not cover these parts.
+
+Two makers ask for these terms:
+
+1. Intel. The file libiomp5md.dll is the Intel OpenMP Runtime Library, and ctranslate2.dll contains parts of the Intel oneAPI Math Kernel Library. You may use them only as part of SONIQ. You may not change, reverse engineer, decompile or disassemble them.
+
+2. NVIDIA. ctranslate2.dll was built with parts of the NVIDIA CUDA Toolkit. SONIQ does not use them. You may use them only as part of SONIQ, and you may not reverse engineer, decompile or disassemble them.
+
+SONIQ is provided "as is", without warranty of any kind. Check recognized text before you send it. Do not use SONIQ where a mistake could injure someone.
+
+Neither Intel nor NVIDIA made, tested or endorses SONIQ.
