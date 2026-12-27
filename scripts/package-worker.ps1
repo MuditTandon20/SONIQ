@@ -9,7 +9,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Worker packaging failed.' }
 Remove-Item -LiteralPath src-tauri/resources/soniq-worker/_internal/ctranslate2/cudnn64_9.dll -ErrorAction SilentlyContinue
 if (Get-ChildItem src-tauri/resources/soniq-worker -Recurse -File | Where-Object { $_.Name -match '^(av|sw)(codec|format|util|filter|device|resample|scale)|x26[45]|^(cudnn|cublas|nvcuda)' }) { throw 'The package contains FFmpeg, x264/x265 or NVIDIA files.' }
 # docs/licenses holds Intel's terms for exactly this file. Fetch the matching texts before changing the hash.
-$openmp = 'src-tauri/resources/soniq-worker/_internal/ctranslate2/libiomp5md.dll'
-if ((Get-FileHash -LiteralPath $openmp).Hash -ne '982233366b0afcda1e0f55a0b134097e35b779613f54ddb69e685e6cd06b755f') { throw 'libiomp5md.dll changed. Check its licence texts in docs/licenses first.' }
+# .NET computes it because Get-FileHash is missing when PowerShell 7 starts this script through npm.
+$openmp = Join-Path $projectRoot 'src-tauri/resources/soniq-worker/_internal/ctranslate2/libiomp5md.dll'
+$hash = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([IO.File]::ReadAllBytes($openmp))).Replace('-', '')
+if ($hash -ne '982233366b0afcda1e0f55a0b134097e35b779613f54ddb69e685e6cd06b755f') { throw 'libiomp5md.dll changed. Check its licence texts in docs/licenses first.' }
 Write-Output "Packaged speech engine: $projectRoot\src-tauri\resources\soniq-worker"
 exit 0
