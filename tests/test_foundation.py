@@ -179,7 +179,7 @@ def test_fixed_language_model_ignores_requested_mode_and_script_hint(language):
     engine = object.__new__(asr.Transcriber)
     engine.fixed_language = "en"
     engine.model = SimpleNamespace(transcribe=decode)
-    assert engine.transcribe_samples(np.ones(1600, dtype=np.float32), language)["text"] ==         "kal meeting hai"
+    assert engine.transcribe_samples(np.ones(1600, dtype=np.float32), language)["text"] == "kal meeting hai"
     assert calls[0]["language"] == "en" and calls[0]["initial_prompt"] is None
 
 

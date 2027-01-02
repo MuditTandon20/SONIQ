@@ -23,7 +23,6 @@
   --blush: #ffd3c9;
   --coral: #ffb4a2;
   --live: #d9341a;
-  --ok: #1f7a5c;
 }
 
 * { box-sizing: border-box; }
@@ -91,7 +90,6 @@ nav.on-settings:before { transform: translateX(100%); }
 
 /* Stage */
 .stage { position: relative; background: var(--wine); color: #fff; overflow: hidden; }
-.alerts + .stage { margin-top: 0; }
 .stage-inner {
   max-width: 1228px;
   margin: auto;
@@ -204,7 +202,6 @@ kbd { font-family: inherit; font-size: 13px; border-radius: 6px; padding: 3px 8p
   padding: 18px 22px;
 }
 .transcript-header h2, .settings-card h2 { font-size: 18px; font-weight: 650; margin: 0 0 3px; }
-.transcript-header > div > span { font-size: 13px; color: var(--muted); }
 .transcript-tools { display: flex; align-items: center; gap: 4px; }
 .tab-button { font-size: 13px; border: 0; background: none; color: var(--muted); border-radius: 8px; padding: 7px 10px; }
 .tab-button.chosen { background: var(--raise); color: var(--accent); font-weight: 600; }

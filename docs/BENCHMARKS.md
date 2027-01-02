@@ -1,46 +1,43 @@
-# Speech benchmark
+# Speech benchmarks
 
-Recognition quality is experimental. This page separates the historical Hindi pilot from the current comparison. No microphone quality or general English/Hindi/Hinglish acceptance follows from these small public subsets.
+These results come from small samples on one laptop. They compare models and settings; they do not establish general accuracy.
 
-## Fixtures and scoring
+## Method
 
-| Set | Selection | Clips | Audio seconds | Normalized reference words |
+All runs used the development laptop (Windows 11, i5-12450HX, 11.7 GB RAM), CPU only, INT8, with the silence filter on, unless stated otherwise.
+
+| Set | Selection | Clips | Audio (s) | Reference words |
 | --- | --- | ---: | ---: | ---: |
-| Hindi | First matching WAV members in the FLEURS Hindi test archive | 20 | 234.66 | 527 |
-| English | First matching WAV members in the FLEURS US English test archive | 20 | 188.60 | 440 |
-| Hinglish | First rows of the CoSHE-500 eval Parquet file | 20 | 476.88 | 1,648 |
+| English | [Google FLEURS](https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd) US English test, CC-BY-4.0 | 20 | 188.6 | 440 |
+| Hindi | Google FLEURS Hindi test, CC-BY-4.0 | 20 | 234.7 | 527 |
+| Hinglish | [CoSHE-500](https://huggingface.co/datasets/Trelis/CoSHE-500/tree/3da116bac98bfe5349f9b454d95a17a43483e1e8) (Soket Labs, Trelis subset), CC-BY-NC-4.0 | 20 | 476.9 | 1,648 |
+| Roman Hinglish | One consenting speaker, laptop microphone | 12 | 120 | 159 |
+| Three languages | The same speaker, 10 new sentences per language | 30 | 3 to 8 per clip | 313 |
 
-FLEURS is pinned to revision `70bb2e84b976b7e960aa89f1c648e09c59f894dd` of [Google FLEURS](https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd), with CC-BY-4.0 attribution. The Hinglish subset is pinned to revision `3da116bac98bfe5349f9b454d95a17a43483e1e8` of [Trelis CoSHE-500](https://huggingface.co/datasets/Trelis/CoSHE-500/tree/3da116bac98bfe5349f9b454d95a17a43483e1e8), credited to CoSHE / Soket Labs and the Trelis subset, under its stated CC-BY-NC-4.0 license. Audio and references are not included in the app or repository. Publisher references are independent of SONIQ predictions, but have not been manually listen-audited here. The reference text is not a recognition hypothesis.
+Audio and references are not part of the repository.
 
-Scoring uses `evaluation.normalize`: Unicode NFC, case folding, punctuation converted to spaces, then collapsed whitespace. Devanagari vowel marks remain intact. WER is corpus substitutions + deletions + insertions divided by reference words; it can exceed 100%. CER includes spaces. Mixed-script spelling differences can affect both metrics, so neither alone establishes useful dictation quality.
+- **WER** and **CER** are word and character error rates over the whole set. Insertions count, so they can exceed 100%.
+- Text is normalized first: Unicode NFC, case folding, punctuation to spaces, collapsed whitespace. Hindi vowel marks are kept.
+- **RTF** is inference time divided by audio time; below 1 is faster than real time.
+- Peak RAM covers the whole evaluation process.
 
-## Historical Hindi pilot - 2026-11-25
+## Windows app models
 
-These results predate fixed script prompts and the Python 3.12 worker rebuild. All used CPU INT8, explicit Hindi, beam 5, no terminology hints and verbatim output.
+The 30 three-language recordings through the desktop recognition code, beam 5, with everyday spelling:
 
-| Model / pipeline | VAD | WER | CER |
-| --- | --- | ---: | ---: |
-| tiny / source | off | 107.97% | 95.73% |
-| base / source | off | 106.64% | 91.00% |
-| small / CLI | off | 62.43% | 29.05% |
-| small / frozen worker | on | 57.50% | 25.30% |
+| Model | English | Hindi | Hinglish | Median time per sentence |
+| --- | ---: | ---: | ---: | ---: |
+| `hinglish-swift` | 3.7% | 17.0% | 28.6% | 0.8 s |
+| `hinglish-apex` | 3.7% | **7.4%** | **15.2%** | about 7 s |
 
-The source and frozen rows differ in VAD and execution pipeline; they do not isolate the benefit of VAD. The small model improved this limited comparison but still made many errors. These results motivated further decoder/script checks, not an accuracy claim. See [CHALLENGES](CHALLENGES.md) for the original evidence.
+- The spelling list was extended after seeing these transcripts, so the Hindi and Hinglish figures are optimistic for new speech.
+- The Apex time comes from the first clips. Other programs then slowed the laptop, and the median over all 30 clips was 31.7 s.
+- The Swift run used two terminology hints for Hindi and Hinglish. Without them Hindi was 16.0% and Hinglish the same.
+- One word is about one percentage point. Delaying the clips by an inaudible 1 to 5 ms moved Swift's Hindi result between 16.0% and 29.8%, so differences of a few points are noise.
 
-## Same-clip script comparison - 2026-11-29
+## General Whisper models
 
-The cached small model was loaded once per language in Python 3.12 with CTranslate2 4.9.1, CPU INT8, beam 5, VAD on and no hotwords. Each pair uses identical decoded samples and references. Baseline Hindi constrains language to `hi` without an initial prompt; candidate Hindi adds the fixed Devanagari prompt described below.
-
-| Set / configuration | Clips | WER | CER |
-| --- | ---: | ---: | ---: |
-| Hindi / no prompt | 20 | 55.22% | 23.65% |
-| Hindi / fixed Devanagari prompt | 20 | 55.60% | 22.53% |
-
-Hindi's character score improved slightly while its word score worsened. This is a mixed result, not evidence of a clear Hindi accuracy improvement. The hints remain experimental. These clips informed the comparison and cannot also serve as an untouched acceptance set. Model decoding results were scored in memory; recognition hypotheses were not written to reports.
-
-## Model matrix - 2026-12-02
-
-Every combination below ran on the same three 20-clip sets, sequentially, one model per process, on the development laptop (Windows 11, CPU only, INT8, VAD on, Balanced power plan, on AC power). Models were loaded from the offline cache. Generated by `scripts/summarize-benchmarks.py` from summary-only reports (no transcripts saved).
+The public sets, one model per process:
 
 | Language | Model | Beam | WER | CER | RTF | Median clip (s) | p95 clip (s) | Load (s) | Peak RAM (MiB) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -60,187 +57,54 @@ Every combination below ran on the same three 20-clip sets, sequentially, one mo
 | hinglish | small | 5 | **78.82%** | **58.42%** | 2.721 | 59.15 | 101.45 | 1.79 | 1131 |
 | hinglish | small | 1 | 84.71% | 65.56% | 2.021 | 45.96 | 82.21 | 1.38 | 1130 |
 
-RTF is inference time divided by audio time; below 1 is faster than real time. Peak RAM is the whole evaluation process. Audio: English 188.6 s, Hindi 234.7 s, Hinglish 476.9 s.
+`small` with beam 5 had the fewest errors in every language. `tiny` and `base` are not useful for Hindi or Hinglish, so the app uses dedicated models there. Timings vary by up to about four times between runs on this laptop.
 
-What the matrix supports:
+## Hinglish model selection
 
-- **Accuracy:** `small` with beam 5 had the lowest WER and CER in every language. For Hindi and Hinglish, `tiny` and `base` were near or above 90% WER, so they are not useful there. This keeps `small` as the desktop default for new profiles.
-- **English speed:** `small` took about 2.5× the total inference time of `tiny`, but still about 3× faster than real time.
-- **Beam 1:** beam 1 was not a reliable speed-up; on English `small` it was slower than beam 5 in this run. On Hindi, the long clips were traced to decoder fallback (below), not beam width.
-- **Hindi and Hinglish timing:** both were slow, with RTF above 1 on several rows, and had very long p95 clips.
+The 12 Roman Hinglish clips, beam 5:
 
-Timing noise is large on this laptop: see [CHALLENGES C18](CHALLENGES.md). The same English clips and settings gave a median of 0.65 s per clip for `base` through the worker an hour later, against 2.65 s in this matrix. Treat accuracy columns as stable and timing columns as one sample of a noisy machine.
+| Model | Decoded as | WER | CER | RTF | Peak RAM (MiB) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Whisper small | hinglish | 101.89% | 82.18% | 0.925 | 708 |
+| Whisper small | en | 108.81% | 71.20% | 0.270 | 971 |
+| Whisper large-v3-turbo | en | 101.26% | 67.50% | 2.790 | 1883 |
+| Hindi2Hinglish-Swift | en | 38.99% | 19.07% | 0.209 | 323 |
+| Hindi2Hinglish-Prime | en | **22.64%** | **10.97%** | 0.965 | 3275 |
 
-## Desktop worker latency - 2026-12-02
+General Whisper writes Devanagari or translates into English, so it shares few words with Roman references. These figures use the models' own spelling; Roman Hinglish has no fixed spelling, so WER counts some acceptable variants as errors.
 
-A scratch driver spawned the real `python -m soniq.worker`, sent the desktop's NDJSON `load` and `transcribe` requests (beam 5, VAD, verbatim) over its pipe, and timed each reply. These figures cover the worker path the desktop uses after recording stops; they exclude microphone capture and text insertion.
+## Worker latency
 
-| Set | Model | Cold start to ready (s) | Median request to transcript (s) | p95 (s) | Median worker overhead beyond inference (s) |
+Requests sent to the real worker process, `vad` on, beam 5:
+
+| Set | Model | Cold start (s) | Median request (s) | p95 (s) | Overhead beyond inference (s) |
 | --- | --- | ---: | ---: | ---: | ---: |
 | English | base | 1.30 | 0.65 | 0.83 | 0.020 |
 | English | small | 1.64 | 1.81 | 2.06 | 0.017 |
 | Hindi | small | 1.74 | 5.29 | 49.95 | 0.021 |
 
-The protocol, WAV decoding and JSON framing add about 20 ms per request, so practically all waiting time is model inference. The Hindi p95 comes from decoder temperature fallback on a few clips (below).
+The long Hindi p95 comes from faster-whisper retrying uncertain clips at higher temperatures. On the 20 Hindi clips, disabling these retries cut the total time by 38% but raised WER from 57.87% to 60.53% and left three repetitive transcripts, so the default stays.
 
-The desktop now shows these measurements after each dictation: the audio length, the time from stopping the recording to the transcript being ready, recognition time, real-time speed and word count. The main window also shows model load time. These in-app numbers are measured live. First native observation, 2026-12-02, rebuilt release app, owner-started recording through a headset, English, `base`, beam 5:
+## Browser demo models
 
-| Audio | Ready after stop | Recognition | Speed | Words | Model load |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 5.2 s | 1.0 s | 0.86 s | 6.0× real time | 13 | 1.2 s |
+ONNX files with greedy decoding and trimmed silence. Swift and `small` ran on the CPU, Apex on WebGPU with integrated graphics.
 
-About 0.14 s of the stop-to-transcript time was outside recognition (WAV write, pipe and decoding), consistent with the worker measurement above. One dictation is an observation, not a latency distribution. The transcript misrecognized one product name; terminology hints exist for such names but were not evaluated here.
+| Set | Model | WER | CER | RTF |
+| --- | --- | ---: | ---: | ---: |
+| Roman Hinglish, 12 clips | Swift q8 | 25.2% | 14.9% | 0.15 |
+| Roman Hinglish, 12 clips | Apex q4f16 | 14.5% | 10.1% | 1.57 |
+| FLEURS English, 20 clips | Whisper small q8 | 8.6% | 3.9% | 0.37 |
 
-## Decoder fallback check - 2026-12-02
+The everyday spelling list was written after seeing the 12 clips, so the first two rows are optimistic for new speech.
 
-The long Hindi p95 clips were traced with per-segment decoding temperatures. When a decode looks repetitive or low-confidence, faster-whisper retries at higher temperatures (0.0 to 1.0, sampling five candidates each time). Clip 6 retried up to 0.6 (40 s); clip 17 went through all six temperatures (59 s). With fallback off, the same clips took about 10 s, but clip 17's output had a compression ratio of 11.7, meaning heavily repeated text.
+## Reproduce
 
-All 20 Hindi clips, `small`, beam 5, VAD, the three settings rotated per clip in one process:
-
-| Setting | WER | CER | Total inference (s) | Slowest clip (s) | Clips with repetitive output |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Default fallback (current) | 57.87% | 21.74% | 187.0 | 54.9 | 0 |
-| Fallback limited to 0.0 / 0.2 / 0.4 | 60.53% | 24.03% | 171.2 | 28.8 | 3 |
-| No fallback (temperature 0) | 60.53% | 24.03% | 116.2 | 10.1 | 3 |
-
-Disabling fallback was 38% faster in total but added 2.66 WER points and left three repetitive transcripts, so the default stays. A separate comparison showed `condition_on_previous_text=False` did not help either (WER 55.79% vs 55.22%, slowest clip 78.4 s vs 51.4 s), because each clip fits in one 30-second window. Fallback samples randomly at temperatures above zero, which is why repeated Hindi runs of the default gave 55.22%, 57.31% and 57.87% WER. The Hinglish half of this check was stopped before it finished, so it has no result.
-
-## Phase 2 candidate models - 2026-12-08
-
-Same 20-clip sets, CPU INT8, beam 5, VAD on, one model per process, summary-only reports. The candidates were loaded as explicit local research folders through the CLI; the desktop worker cannot load them. Sources, commits and the conversion are in [D18](DECISIONS.md).
-
-| Set | Model | Language mode | WER | CER | RTF | Median clip (s) | p95 clip (s) | Load (s) | Peak RAM (MiB) |
-| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Hindi | small (matrix row above) | hi | 57.31% | 25.07% | 1.063 | 6.17 | 50.49 | 2.28 | 1064 |
-| Hindi | large-v3-turbo | hi | **29.60%** | **9.00%** | 3.282 | 32.97 | 77.64 | 9.97 | 1883 |
-| Hinglish | small (matrix row above) | hinglish | 78.82% | 58.42% | 2.721 | 59.15 | 101.45 | 1.79 | 1131 |
-| Hinglish | large-v3-turbo | hinglish | **59.65%** | **49.25%** | 2.739* | 37.06* | 173.42* | 62.36* | 1883 |
-| Hinglish | Oriserve Hindi2Hinglish-Swift | en (as its model card says) | not scored | not scored | 0.233 | 5.67 | 8.60 | 0.61 | 330 |
-
-\* The turbo Hinglish run overlapped the Prime download and the Swift conversion; its timings are not usable, only its accuracy. The turbo Hindi row ran alone, but only 2.6 GB of the laptop's 11.7 GB RAM was free when it started, with other applications open, so its speed is also not an isolated measurement.
-
-Each row is one run. Fallback sampling makes repeated runs vary; earlier repeated `small` Hindi runs gave 55.22% to 57.87% WER. The turbo accuracy gain is much larger than that spread, but these are still 20 public clips, not dictation acceptance.
-
-**Oriserve output is Roman script, so it is not scored.** The CoSHE references are Devanagari plus English, so a WER against them would measure script rather than accuracy. Two clips were transcribed with Swift and Prime and read by eye (printed only, not saved):
-- Both produced Roman-script Hinglish.
-- Swift had more meaning errors (for example a nonsense phrase where the speaker named a film).
-- Prime followed the first clip closely, but repeated one word five times on the second clip.
-- Prime took 60.9 s and 79.5 s for 19.3 s and 27.6 s of audio (RTF about 3), plus 15.7 s to load. Two clips are only an indication.
-
-### Owner Roman-Hinglish clips - 2026-12-08
-
-The owner recorded 12 consented sentences, written for this test, through the built-in laptop microphone. Each clip is 10 s, at 44.1 kHz mono, and the references total 159 words in Roman-script Hinglish. The first attempt was silent ([C22](CHALLENGES.md)). These clips were re-recorded and level-checked: peaks were 7475–12941, with no clipping. Audio, manifest and reports are ignored by Git under `recordings/owner-hinglish-20261208/` and `reports/phase2-20261208/owner-roman-*`.
-
-Settings were the same as above: CPU INT8, beam 5, VAD on, one model per process, run one after another. p95 is not reported because the evaluator requires at least 20 clips for it.
-
-| Model | Language mode | WER | CER | RTF | Median clip (s) | Load (s) | Peak RAM (MiB) |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| small | hinglish (current app mode) | 101.89% | 82.18% | 0.925 | 9.69 | 1.85 | 708 |
-| small | en | 108.81% | 71.20% | 0.270 | 1.93 | 2.07 | 971 |
-| large-v3-turbo | en | 101.26% | 67.50% | 2.790 | 27.56 | 11.65 | 1883 |
-| Oriserve Hindi2Hinglish-Swift | en | 38.99% | 19.07% | 0.209 | 2.18 | 0.78 | 323 |
-| Oriserve Hindi2Hinglish-Prime | en | **22.64%** | **10.97%** | 0.965 | 9.35 | 12.65 | 3275 |
-
-Why Whisper scores above 100%:
-- In `hinglish` mode, small writes Devanagari. Its prompt and the `hi` language code produce that, so it shares almost no words with Roman references.
-- In `en` mode, small and turbo translate into English rather than transcribing. Two clips were checked by eye (printed only, not saved), and both models gave English sentences.
-
-Turbo was not run in `hinglish` mode here, since that mode writes Devanagari and could not be scored against Roman references.
-
-What these runs show:
-- Only the two Oriserve models produce Roman Hinglish.
-- Prime had the fewest errors. It ran at about real time on these 10 s clips (RTF 0.965), unlike the RTF of about 3 seen on the two longer public clips. It also used 3.2 GiB of RAM.
-- Swift ran about five times faster than real time, using a tenth of Prime's memory, with roughly 1.7 times Prime's WER.
-- Roman Hinglish has no fixed spelling (`hoon`/`hun`), so exact-word WER counts some acceptable variants as errors. CER is less sensitive to this. How much of the remaining error is spelling was not measured, because the reports omit text.
-
-Limits: one speaker, one microphone and 12 short sentences, each from a single run. Only about 1.9 GB of RAM was free during these runs, so speed is not an isolated measurement. A Wispr Flow comparison needs its output for the same 12 clips.
-
-## Browser demo models - 2026-12-23
-
-These rows measure the ONNX files the demo downloads ([D21](DECISIONS.md)), greedy decoding, with silent edges trimmed. Swift and `small` ran in Node on the CPU. Apex ran in Chromium on WebGPU, on the laptop's integrated Intel graphics.
-
-| Set | Model | Clips | WER | CER | RTF |
-| --- | --- | ---: | ---: | ---: | ---: |
-| Owner Hinglish, Roman references | Swift q8, model spelling, not trimmed | 12 | 39.6% | 22.1% | 0.26 |
-| Owner Hinglish, Roman references | Swift q8, trimmed, everyday spelling | 12 | 25.2% | 14.9% | 0.15 |
-| Owner Hinglish, Roman references | Apex q4f16, model spelling, not trimmed | 12 | 26.4% | 13.2% | not isolated |
-| Owner Hinglish, Roman references | Apex q4f16, trimmed, everyday spelling | 12 | **14.5%** | **10.1%** | 1.57 |
-| FLEURS English | Whisper small q8 | 20 | 8.6% | 3.9% | 0.37 |
-
-FLEURS Hindi has Devanagari references. They were transliterated by a script, and both sides were reduced to a sound-alike key before scoring. That gave 34.0% WER for Swift on 20 clips. On the first 10 clips it gave 33.3% for Swift and 28.5% for Apex. These figures overstate the errors, because the script turns English loanwords into forms such as `grinlaind` while the models write `Greenland`. Use them to compare the two models only.
-
-Of Apex's 23 word errors on the owner clips, 14 are in the first one or two words of a clip. Prime and Swift miss mostly the same words, which suggests the recordings lost their openings; this was not proven.
-
-Limits: the everyday spelling list was written after seeing these 12 clips, so 25.2% and 14.5% are likely optimistic for new speech. It is one speaker, one microphone and 159 reference words. Demo `base` (the "Fast" English choice) was not scored in this form; its desktop row above is 11.82%. No result here is close to zero error.
-
-## Owner voice test, three languages - 2026-12-23
-
-The owner read 30 new sentences (10 each in Hinglish, Hindi and English) into the laptop microphone through a local recording page. Each sentence was captured twice at once: with the browser's noise suppression and echo cancellation off (the demo's setting) and on. None of the sentences had been used before. Recordings and reports stay out of Git. Models and settings are those of the section above; `base` ran as the desktop's INT8 CTranslate2 file, not the demo's ONNX file.
-
-Processing off, everyday spelling as now shipped:
-
-| Language | Words | Fast | Accurate |
-| --- | ---: | ---: | ---: |
-| English | 107 | 7.5% (`base`) | 3.7% (`small`; Apex also 3.7%) |
-| Hindi | 94 | 20.2% (Swift) | **9.6%** (Apex) |
-| Hinglish | 112 | 28.6% (Swift) | **13.4%** (Apex) |
-
-How to read this:
-
-- **Spelling.** The spelling list was extended after seeing these transcripts, so the Hindi and Hinglish figures are optimistic for new speech. With the earlier list, Apex scored 25.5% on Hindi and 17.9% on Hinglish, and Swift 35.1% and 33.0%. That difference is spelling, not recognition.
-- **Repeats.** In three clips both Hinglish models wrote extra or repeated words. Speech in those clips lasts 1.4 to 1.9 times as long as the owner's median reading speed predicts, which fits a restarted sentence but does not prove it: two clips without extra words are about 1.5 times as long. Nobody has checked these clips by ear. The references were not changed, so the extra words count as errors.
-- **Microphone processing.** Off gave 55 word errors in total for Swift and `small`, on gave 55. The setting stays off.
-- **Openings.** Apex got the first word of every Hindi and Hinglish clip right, unlike the 12 earlier recordings. Those had digital silence before speech, which a noise gate would leave.
-- **Speed.** Apex took 14 to 129 s per clip here, with other work on the same graphics chip. This is not an isolated timing.
-
-One speaker, one microphone, and 94 to 112 words per language: one word is about one percentage point.
-
-## Windows app models on the owner's clips - 2026-12-25
-
-The same 30 recordings as above (processing off), through the desktop recognition code: CTranslate2 INT8 on the CPU, beam 5, silence filter on, everyday spelling. The spelling list had already been extended after seeing these clips, so the Hindi and Hinglish figures are optimistic for new speech.
-
-| Model | English | Hindi | Hinglish | Median time per sentence |
-| --- | ---: | ---: | ---: | ---: |
-| `hinglish-swift` | 3.7% | 17.0% | 28.6% | 0.8 s |
-| `hinglish-apex` | 3.7% | **7.4%** | **15.2%** | about 7 s at first, see below |
-
-- Swift ran through the desktop worker itself. The Hindi and Hinglish clips had the owner's two terminology hints set; without them Hindi was 16.0% and Hinglish the same.
-- The first Apex clips took 6.8 to 8.6 s. Compilers then started on the same laptop and the median over all 30 clips became 31.7 s, so its speed was not measured in isolation.
-- Clips last 3 to 8 s. One word is about one percentage point.
-
-### Reading WAV without FFmpeg
-
-The packaged engine reads its own recordings with NumPy instead of FFmpeg ([D24](DECISIONS.md)). Swift, the same 20 Hindi and Hinglish clips, one loaded model:
-
-| Audio | Hindi | Hinglish |
-| --- | ---: | ---: |
-| FFmpeg | 16.0% | 28.6% |
-| FFmpeg, clip delayed by 1 ms | 29.8% | 28.6% |
-| FFmpeg, clip delayed by 5 ms | 20.2% | 27.7% |
-| NumPy | 19.1% | 29.5% |
-
-A delay nobody could hear moves the result more than the new reader does. Differences of a few points on ten sentences, here and in the tables above, are therefore noise, not evidence that one setting is better.
-
-## Reproduce current settings
-
-With the fixtures already prepared and models cached:
+Prepare a public set, run the evaluation and print the table:
 
 ```powershell
+.\.venv\Scripts\python.exe scripts/prepare-speech-pilot.py en
 .\.venv\Scripts\python.exe -m soniq evaluate recordings/public-pilot/en/manifest.jsonl --model small --language en --vad --summary-only --report reports/english-summary.json
-.\.venv\Scripts\python.exe -m soniq evaluate reports/fleurs-hi-public-references.jsonl --model small --language hi --vad --summary-only --report reports/hindi-summary.json
-.\.venv\Scripts\python.exe -m soniq evaluate recordings/public-pilot/hinglish/manifest.jsonl --model small --language hinglish --vad --summary-only --report reports/hinglish-summary.json
+.\.venv\Scripts\python.exe scripts/summarize-benchmarks.py reports/english-summary.json
 ```
 
-Add `--beam-size 1` or change `--model` for the other matrix rows. Then print the table:
-
-```powershell
-.\.venv\Scripts\python.exe scripts/summarize-benchmarks.py reports/english-summary.json reports/hindi-summary.json reports/hinglish-summary.json
-```
-
-Reports are exclusive-create and remain ignored by Git. `--summary-only` omits per-sample paths, references and hypotheses. The report records language, initial prompt, VAD, beam, model, compute type, audio duration, normalization and environment versions. CPU inference timing excludes model startup and audio decoding. Concurrent packaging/comparison load means the current checks should not be used as an isolated latency benchmark.
-
-The fixture helper `scripts/prepare-speech-pilot.py en|hi|hinglish` explicitly fetches public data and writes only under ignored `recordings/public-pilot/`; it does not fetch model weights. FLEURS uses the standard library. CoSHE requires an evaluation-only PyArrow reader in a separate environment, outside the application's dependency set. New fixture outputs include clip hashes, attribution, pinned source and license metadata. Existing prepared sets are refused rather than overwritten.
-
-Hindi selects Whisper language `hi` with the fixed prompt `नमस्ते। आज हम हिंदी में बात कर रहे हैं।`. Hinglish also selects `hi`, using `आज की meeting में हम project का update देंगे।`. English selects `en` without a prompt; auto-detection uses neither a language constraint nor a prompt. These hints do not use previous transcripts and do not guarantee a particular script or spelling.
-
-Further evaluation needs untouched speakers, microphones, conversational examples and owner-guided review. No LLM processing, fine-tuning, speaker coverage or consumer-hardware acceptance is established here.
+Use `hi` or `hinglish` for the other sets; add `--download` the first time a model is used. Preparing the Hinglish set also needs PyArrow, which is not one of SONIQ's dependencies. Reports are never overwritten, and `--summary-only` leaves out paths and transcripts.

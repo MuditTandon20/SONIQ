@@ -31,4 +31,3 @@ jobs:
       - name: Install, check isolated frozen worker and uninstall
         shell: pwsh
         run: ./scripts/check-installer.ps1 -InstallerPath (Get-ChildItem src-tauri/target/release/bundle/nsis/SONIQ_*_x64-setup.exe).FullName
-      # This only checks. A release is published by hand after the owner agrees.

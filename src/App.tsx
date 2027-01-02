@@ -157,8 +157,8 @@ function Mic({ size = 22 }: { size?: number }) {
 
 const BARS = 72;
 
-// The ring around the microphone. The browser demo sends real input levels while
-// recording; the desktop engine does not, so there the ring only shows the state.
+// The ring around the microphone. It follows the input level in the browser demo. On the
+// desktop the floating bar shows the level and this ring only shows the state.
 function VoiceRing({ live }: { live: boolean }) {
   const ring = useRef<HTMLDivElement>(null);
   useEffect(() => {

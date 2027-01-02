@@ -50,7 +50,7 @@ MODELS = {
     # Oriserve/Whisper-Hindi2Hinglish-Prime (Apache-2.0, fine-tuned from
     # openai/whisper-large-v3) in a community CTranslate2 float16 conversion.
     # Its model.bin is byte-identical to SONIQ's own conversion of Oriserve
-    # commit 4edf7b8291f950e3ac4f32bdacb38c46800e77dc; see DECISIONS D19.
+    # commit 4edf7b8291f950e3ac4f32bdacb38c46800e77dc; see docs/DECISIONS.md.
     # Like every Hinglish model here, it writes Hindi in English letters and is
     # always decoded as English.
     "hinglish-prime": {
@@ -70,7 +70,7 @@ MODELS = {
     # Oriserve/Whisper-Hindi2Hinglish-Swift (Apache-2.0, fine-tuned from
     # openai/whisper-base) in a community int8 conversion. Its model.bin is
     # byte-identical to SONIQ's own conversion of Oriserve commit
-    # cd0d4d013062d542569135460a79025337df1982; see DECISIONS D22.
+    # cd0d4d013062d542569135460a79025337df1982; see docs/DECISIONS.md.
     "hinglish-swift": {
         "repo": "MSpider3/whisper-hindi2hinglish-swift-ct2",
         "revision": "484362f23d657c07c2762ce1c52d7b4a7ab49d25",
@@ -87,7 +87,7 @@ MODELS = {
     },
     # Oriserve/Whisper-Hindi2Hinglish-Apex (Apache-2.0, fine-tuned from
     # openai/whisper-large-v3-turbo) in a community int8 conversion. Unlike the two
-    # above, it was not compared with a conversion of our own; see DECISIONS D22.
+    # above, it was not compared with a conversion of our own; see docs/DECISIONS.md.
     "hinglish-apex": {
         "repo": "abhayhadez/anchor-hinglish-apex-ct2",
         "revision": "e41e8d4018b2db4455e5945ea2384913c6c82029",

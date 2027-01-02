@@ -13,7 +13,7 @@ def _no_codecs(name):
 
 
 # faster-whisper imports PyAV for files that the desktop app never sends. PyAV brings FFmpeg,
-# x264 and x265 (GPL), so the package leaves it out; see DECISIONS D24.
+# x264 and x265 (GPL), so the package leaves it out; see docs/DECISIONS.md.
 sys.modules["av"] = types.ModuleType("av")
 sys.modules["av"].__getattr__ = _no_codecs
 
